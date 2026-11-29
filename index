@@ -1,0 +1,236 @@
+'use strict';
+/*
+  Chess Luxe account server (no npm packages needed, Node 18 or newer).
+
+  What it does
+    - Serves index.html (so you can open the game from this server's address).
+    - Accounts: sign in with an email address or a mobile number plus a password.
+      Optional: Facebook and/or Google sign-in (set the environment variables below).
+    - Saves each account's coins, points, wins and unlocked levels, so the same ID
+      gives the same progress on any device.
+
+  Environment variables (all optional)
+    PORT              port to listen on (hosts like Render set this for you)
+    ALLOW_ORIGIN      the address of the page if it is hosted somewhere else,
+                      e.g. https://sagarkrishnankutty7-art.github.io  (default: any)
+    DATA_FILE         where accounts are stored (default ./data.json)
+    FACEBOOK_APP_ID   turns on "Continue with Facebook"
+    GOOGLE_CLIENT_ID  turns on Google sign-in
+
+  Note: email addresses and mobile numbers are used as account IDs together with a
+  password. They are not verified by a code or link (that needs an email or SMS
+  service). Passwords are stored only as salted scrypt hashes.
+*/
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const PORT = +process.env.PORT || 3000;
+const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data.json');
+const ALLOW = process.env.ALLOW_ORIGIN || '*';
+const FB_ID = process.env.FACEBOOK_APP_ID || '';
+const GOOGLE_ID = process.env.GOOGLE_CLIENT_ID || '';
+const SESSION_MS = 90 * 24 * 3600 * 1000;
+
+/* ---------- storage (one JSON file, written safely) ---------- */
+let db = { users: {}, sessions: {} };
+try { db = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch (e) { /* first run */ }
+db.users = db.users || {};
+db.sessions = db.sessions || {};
+let dirty = false, writing = false, timer = null;
+function save() {
+  dirty = true;
+  if (writing || timer) return;
+  timer = setTimeout(() => { timer = null; flush(); }, 300);
+}
+function flush() {
+  if (!dirty || writing) return;
+  dirty = false; writing = true;
+  const tmp = DATA_FILE + '.tmp';
+  fs.writeFile(tmp, JSON.stringify(db), err => {
+    if (err) { writing = false; console.error('save failed', err.message); return; }
+    fs.rename(tmp, DATA_FILE, e2 => { writing = false; if (e2) console.error('save failed', e2.message); if (dirty) flush(); });
+  });
+}
+function flushNow() { try { fs.writeFileSync(DATA_FILE, JSON.stringify(db)); } catch (e) { /* ignore */ } }
+process.on('SIGTERM', () => { flushNow(); process.exit(0); });
+process.on('SIGINT', () => { flushNow(); process.exit(0); });
+
+/* ---------- helpers ---------- */
+const sha = s => crypto.createHash('sha256').update(s).digest('hex');
+const scrypt = (pw, salt) => new Promise((ok, no) => crypto.scrypt(pw, salt, 32, (e, k) => e ? no(e) : ok(k)));
+function cors(res) {
+  res.setHeader('Access-Control-Allow-Origin', ALLOW);
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('Access-Control-Max-Age', '86400');
+  if (ALLOW !== '*') res.setHeader('Vary', 'Origin');
+}
+function send(res, code, obj) {
+  res.statusCode = code;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.end(JSON.stringify(obj));
+}
+function readBody(req) {
+  return new Promise(ok => {
+    let b = '', n = 0;
+    req.on('data', c => { n += c.length; if (n > 100000) { req.destroy(); ok(null); } else b += c; });
+    req.on('end', () => { try { ok(JSON.parse(b || '{}')); } catch (e) { ok(null); } });
+    req.on('error', () => ok(null));
+  });
+}
+const hits = new Map();
+function limited(key, max, windowMs) {
+  const now = Date.now(); let h = hits.get(key);
+  if (!h || now - h.t > windowMs) h = { n: 0, t: now };
+  h.n++; hits.set(key, h);
+  return h.n > max;
+}
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, h] of hits) if (now - h.t > 600000) hits.delete(k);
+  for (const k of Object.keys(db.sessions)) if (db.sessions[k].exp < now) delete db.sessions[k];
+  save();
+}, 600000).unref();
+const ipOf = req => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+
+/* progress = { coins, points, wins, unl, d:{level:1} } */
+function cleanData(d) {
+  d = d && typeof d === 'object' ? d : {};
+  const n = (v, max) => Math.max(0, Math.min(max, Math.floor(+v || 0)));
+  const o = { coins: n(d.coins, 1e9), points: n(d.points, 1e9), wins: n(d.wins, 1e6), unl: Math.max(1, n(d.unl, 25)), d: {} };
+  if (d.d && typeof d.d === 'object') for (const k of Object.keys(d.d).slice(0, 60)) if (/^\d{1,2}$/.test(k) && d.d[k]) o.d[k] = 1;
+  return o;
+}
+function mergeData(a, b) { // keep the best of both; coins follow the newest device
+  return { coins: b.coins, points: Math.max(a.points, b.points), wins: Math.max(a.wins, b.wins), unl: Math.max(a.unl, b.unl), d: Object.assign({}, a.d, b.d) };
+}
+const normEmail = v => {
+  const e = String(v || '').trim().toLowerCase();
+  return e.length <= 254 && /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(e) ? e : null;
+};
+const normPhone = v => {
+  const p = String(v || '').replace(/[\s\-().]/g, '');
+  return /^\+?\d{8,15}$/.test(p) ? p : null;
+};
+const cleanName = v => String(v || '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 14);
+
+function newSession(key) {
+  const token = crypto.randomBytes(32).toString('hex');
+  db.sessions[sha(token)] = { key, exp: Date.now() + SESSION_MS };
+  return token;
+}
+function auth(req) {
+  const m = /^Bearer ([0-9a-f]{64})$/.exec(req.headers.authorization || '');
+  if (!m) return null;
+  const s = db.sessions[sha(m[1])];
+  if (!s || s.exp < Date.now() || !db.users[s.key]) return null;
+  return { key: s.key, user: db.users[s.key], th: sha(m[1]) };
+}
+const profileOf = u => ({ name: u.name, provider: u.provider, pic: u.pic || undefined });
+
+async function getJSON(url) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  return r.json();
+}
+
+/* ---------- routes ---------- */
+async function login(req, res) {
+  const ip = ipOf(req);
+  if (limited('ip:' + ip, 20, 60000)) return send(res, 429, { error: 'toomany' });
+  const b = await readBody(req);
+  if (!b) return send(res, 400, { error: 'invalid' });
+  const local = cleanData(b.local);
+  const provider = b.provider;
+  let key, name, pic = '', pwUser = false;
+
+  if (provider === 'email' || provider === 'phone') {
+    const id = provider === 'email' ? normEmail(b.id) : normPhone(b.id);
+    const pass = String(b.password || '');
+    if (!id) return send(res, 400, { error: 'invalid' });
+    if (pass.length < 6 || pass.length > 100) return send(res, 400, { error: 'weak' });
+    key = provider + ':' + id;
+    if (limited('acct:' + key, 10, 600000)) return send(res, 429, { error: 'toomany' });
+    let u = db.users[key];
+    if (b.create) {
+      if (u) return send(res, 409, { error: 'exists' });
+      const salt = crypto.randomBytes(16).toString('hex');
+      const hash = (await scrypt(pass, salt)).toString('hex');
+      const nm = cleanName(b.name) || (provider === 'email' ? id.split('@')[0].slice(0, 14) : 'Player ' + id.slice(-4));
+      u = db.users[key] = { name: nm, provider, salt, hash, data: local, created: Date.now() };
+      const session = newSession(key); save();
+      return send(res, 200, { session, profile: profileOf(u), isNew: true, data: u.data });
+    }
+    if (!u || !u.hash) return send(res, 401, { error: 'bad' });
+    const h = await scrypt(pass, u.salt);
+    if (!crypto.timingSafeEqual(h, Buffer.from(u.hash, 'hex'))) return send(res, 401, { error: 'bad' });
+    const session = newSession(key); save();
+    return send(res, 200, { session, profile: profileOf(u), isNew: false, data: u.data });
+  }
+
+  try {
+    if (provider === 'facebook' && FB_ID) {
+      const tok = encodeURIComponent(String(b.token || ''));
+      const app = await getJSON('https://graph.facebook.com/app?access_token=' + tok);
+      if (!app || app.id !== FB_ID) return send(res, 401, { error: 'bad' });
+      const me = await getJSON('https://graph.facebook.com/me?fields=id,name,picture.width(128)&access_token=' + tok);
+      if (!me || !me.id) return send(res, 401, { error: 'bad' });
+      key = 'facebook:' + me.id; name = cleanName(me.name) || 'Player';
+      pic = me.picture && me.picture.data && /^https:\/\//.test(me.picture.data.url || '') ? me.picture.data.url : '';
+    } else if (provider === 'google' && GOOGLE_ID) {
+      const t = await getJSON('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(String(b.token || '')));
+      if (!t || t.aud !== GOOGLE_ID || !t.sub) return send(res, 401, { error: 'bad' });
+      key = 'google:' + t.sub; name = cleanName(t.given_name || t.name) || 'Player';
+      pic = /^https:\/\//.test(t.picture || '') ? t.picture : '';
+    } else return send(res, 400, { error: 'invalid' });
+  } catch (e) {
+    return send(res, 502, { error: 'upstream' });
+  }
+  let u = db.users[key], isNew = false;
+  if (!u) { u = db.users[key] = { name, provider, pic, data: local, created: Date.now() }; isNew = true; }
+  const session = newSession(key); save();
+  send(res, 200, { session, profile: profileOf(u), isNew, data: u.data });
+}
+
+const server = http.createServer(async (req, res) => {
+  cors(res);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  const url = (req.url || '/').split('?')[0];
+  try {
+    if (req.method === 'OPTIONS') { res.statusCode = 204; return res.end(); }
+
+    if (url === '/api/config' && req.method === 'GET') return send(res, 200, { ok: true, google: GOOGLE_ID, facebook: FB_ID, password: true });
+    if (url === '/api/login' && req.method === 'POST') return await login(req, res);
+
+    if (url === '/api/me' && req.method === 'GET') {
+      const a = auth(req); if (!a) return send(res, 401, { error: 'auth' });
+      return send(res, 200, { profile: profileOf(a.user), data: a.user.data });
+    }
+    if (url === '/api/data' && req.method === 'PUT') {
+      const a = auth(req); if (!a) return send(res, 401, { error: 'auth' });
+      const b = await readBody(req); if (!b) return send(res, 400, { error: 'invalid' });
+      a.user.data = mergeData(a.user.data, cleanData(b.data)); save();
+      return send(res, 200, { ok: true, data: a.user.data });
+    }
+    if (url === '/api/logout' && req.method === 'POST') {
+      const a = auth(req); if (a) { delete db.sessions[a.th]; save(); }
+      return send(res, 200, { ok: true });
+    }
+
+    if (url === '/healthz') { res.setHeader('Content-Type', 'text/plain'); return res.end('ok'); }
+    if ((url === '/' || url === '/index.html') && req.method === 'GET') {
+      fs.readFile(path.join(__dirname, 'index.html'), (e, buf) => {
+        if (e) { res.statusCode = 404; res.setHeader('Content-Type', 'text/plain'); return res.end('index.html not found next to server.js'); }
+        res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.setHeader('Cache-Control', 'no-cache'); res.end(buf);
+      });
+      return;
+    }
+    res.statusCode = 404; res.setHeader('Content-Type', 'text/plain'); res.end('Not found');
+  } catch (e) {
+    console.error(e);
+    if (!res.headersSent) send(res, 500, { error: 'server' }); else res.end();
+  }
+});
+server.listen(PORT, () => console.log('Chess Luxe server on port ' + PORT + (FB_ID ? ' · Facebook on' : '') + (GOOGLE_ID ? ' · Google on' : '')));
