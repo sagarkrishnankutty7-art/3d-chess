@@ -134,6 +134,7 @@ body.cm:not(.ff) #menu .qh{display:none}body.cmpOn #qb [data-t="Hint"],body.cmpO
 .pc .av{width:48px;height:48px;border-radius:10px;border:3px solid #f0a030;background:linear-gradient(160deg,#4a78c8,#1d3d7a);display:flex;align-items:flex-end;justify-content:center;font-size:1.9rem;overflow:hidden}
 .pc b{display:block;font-size:1rem}.pc small{display:block;min-height:1.1em;font-size:1rem;letter-spacing:1px;color:#e8e0cc}#pc1{top:calc(env(safe-area-inset-top,0px) + 66px)}#pc2{bottom:calc(env(safe-area-inset-bottom,0px) + 14px)}
 </style>
+<style>/* Face to face and Seated players removed from the game */#ffb,#sb,#seatp{display:none!important}</style>
 </head>
 <body>
 <canvas id="bgc"></canvas>
@@ -762,7 +763,7 @@ const _pm=pickMove;pickMove=(st,lv)=>{if(!lvOn())return _pm(st,lv);const L=curL(
 lvl.addEventListener('change',()=>{lvn.style.display=lvl.value==='L'?'':'none';reset()});lvn.addEventListener('change',reset);
 let done=false;window.cwBanner=banner;function banner(h,p,btns){lb.innerHTML='<h2>'+h+'</h2><p>'+p+'</p>';btns.forEach(([t,fn])=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{lb.style.display='none';fn()};lb.appendChild(b)});lb.style.display='block'}
 function lvCheck(){if(!lvOn()){lb.style.display='none';return}const over=!legal(s).length;if(!over){done=false;lb.style.display='none';return}if(done)return;done=true;const L=curL(),chk=inChk(s);
- setTimeout(()=>{if(chk&&s.turn==='b'){if(L>=unl&&L<NL){unl=L+1;try{localStorage.setItem('cl_unl',unl)}catch(e){}}fillL(L);const rw=cwAward('level',L);
+ setTimeout(()=>{if(chk&&s.turn==='b'){if(L>=unl&&L<NL){unl=L+1;try{localStorage.setItem('cl_unl',unl)}catch(e){}window.__push&&window.__push();}fillL(L);const rw=cwAward('level',L);
    if(L>=NL)banner('Champion! 🏆','You completed all '+NL+' levels. +'+rw.c+' 🪙 · +'+rw.p+' ⭐',[['Play level 25 again',()=>reset()]]);
    else banner('Level '+L+' complete!','+'+rw.c+' 🪙 · +'+rw.p+' ⭐ · Level '+(L+1)+' is unlocked.',[['Next level',()=>{lvn.value=L+1;reset()}],['Replay',()=>reset()]])}
   else banner(chk?'Level '+L+' lost':'Draw','Try this level again.',[['Try again',()=>reset()]])},900)}
@@ -1107,13 +1108,13 @@ const $=id=>document.getElementById(id),lvn=$('lvn'),NL=25,LV=window.__lv,lvOn=(
 const COST=[0,0,200,500,800,1100,1500,1900,2400,2900,3500,4100,4800,5500,6300,7100,8000,8900,9900,10900,12000,13100,14300,15500,16800,18200];
 const NAMES=['Cozy Library','Brick Café','City Window','Marble Colonnade','Velvet Theatre','Starlit Terrace','Candlelit Hall','Stained-Glass Chapel','Neon Arena','Castle Keep','Golden Library','Amber Café','Skyline Suite','Emerald Colonnade','Royal Theatre','Midnight Terrace','Great Hall of Candles','Crimson Chapel','Cyber Arena','Dragon Keep','Grand Archive','Obsidian Café','Penthouse Tournament','Imperial Colonnade','Championship Palace'];
 let W={coins:0,points:0,wins:0,d:{}};try{W=Object.assign(W,JSON.parse(localStorage.getItem('cl_wallet')||'{}'))}catch(e){}
-const save=()=>{try{localStorage.setItem('cl_wallet',JSON.stringify(W))}catch(e){}};
+const save=()=>{try{localStorage.setItem('cl_wallet',JSON.stringify(W))}catch(e){}window.__push&&window.__push()};
 const fmt=n=>n.toLocaleString('en-US');
 function toast(t,ms){tz.textContent=t;tz.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>tz.classList.remove('on'),ms||2600)}
 function hudUp(){hud.textContent='🪙 '+fmt(W.coins)+'  ⭐ '+fmt(W.points)}
 const lvCoins=L=>50+Math.round((L-1)*50/24);
 window.cwAward=(kind,L)=>{let c,p;if(kind==='comp'){c=100;p=50;W.wins++}else{c=lvCoins(L);p=10*L;W.d[L]=1}W.coins+=c;W.points+=p;save();hudUp();toast('+'+c+' 🪙  +'+p+' ⭐');if(wl.style.display==='block')shop();return{c,p}};
-function setUnl(n){LV.unl=n;try{localStorage.setItem('cl_unl',n)}catch(e){}LV.fillL(n)}
+function setUnl(n){LV.unl=n;try{localStorage.setItem('cl_unl',n)}catch(e){}LV.fillL(n);window.__push&&window.__push()}
 const stars=L=>{const n=Math.max(1,Math.ceil(L/5));return'★'.repeat(n)+'☆'.repeat(5-n)};
 function shop(){wl.style.display='block';const inC=bd.classList.contains('cmpOn');
  let h='<h2>Rewards & Levels</h2><div class="tot"><span>🪙 <b>'+fmt(W.coins)+'</b> coins</span><span>⭐ <b>'+fmt(W.points)+'</b> points</span><span>🏆 <b>'+W.wins+'</b> competition wins</span></div><p style="margin:0 0 6px;font-size:.88rem;opacity:.85">Win a competition: +100 🪙. Complete a level: +50 to +100 🪙. Unlock the next level by winning it, or buy it with coins.</p><div id="rows"></div><div style="text-align:center;margin-top:10px"><button id="wx">Close</button></div>';
@@ -1128,6 +1129,7 @@ function shop(){wl.style.display='block';const inC=bd.classList.contains('cmpOn'
  $('wx').onclick=()=>{wl.style.display='none'}}
 function playL(L){if(bd.classList.contains('cmpOn')){toast('Quit the competition first');return}wl.style.display='none';bd.classList.remove('menu');if(mode.value!=='ai'){mode.value='ai'}lvl.value='L';lvl.dispatchEvent(new Event('change'));lvn.value=L;lvn.dispatchEvent(new Event('change'))}
 hud.onclick=()=>{bd.classList.remove('menu');shop()};hudUp();
+window.__wal={get(){return{coins:W.coins,points:W.points,wins:W.wins,d:W.d,unl:LV.unl}},set(o){W.coins=o.coins|0;W.points=o.points|0;W.wins=o.wins|0;W.d=o.d||{};try{localStorage.setItem('cl_wallet',JSON.stringify(W))}catch(e){}const u=Math.max(1,Math.min(25,o.unl|0));LV.unl=u;try{localStorage.setItem('cl_unl',u)}catch(e){}LV.fillL(u);hudUp()}};
 /* ---- 25 unique level scenes, drawn at runtime ---- */
 function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function scene(L){const Wd=1536,Ht=1000,c=document.createElement('canvas');c.width=Wd;c.height=Ht;const x=c.getContext('2d'),R=rng(L*7919+3),m=(L-1)%10,h=(L*47+20)%360,hs=(a,b,l,al)=>'hsla('+((h+a+720)%360)+','+b+'%,'+l+'%,'+(al==null?1:al)+')';
@@ -1238,6 +1240,38 @@ let prevChk=false;const _rb=rebuild;rebuild=()=>{_rb();
  $('pc1').querySelector('small').textContent=lost(me);$('pc2').querySelector('small').textContent=lost(op);
  $('pc1').querySelector('.av').textContent=inC?'🧑‍🦱':vsAI()?'🤖':'👤';
  const ck=!!legal(s).length&&inChk(s);if(ck&&!prevChk){const z=$('tz');if(z){z.textContent='Check!';z.classList.add('on');clearTimeout(rebuild.h);rebuild.h=setTimeout(()=>z.classList.remove('on'),1400)}}prevChk=ck};rebuild();
+})();
+</script>
+<script>(function(){
+const $=id=>document.getElementById(id),ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){return null}};
+const st=document.createElement('style');st.textContent='#am{display:none;position:fixed;z-index:66;left:50%;top:46%;transform:translate(-50%,-50%);width:min(92vw,380px);background:rgba(10,16,28,.98);color:#fff;border:2px solid #f5c542;border-radius:16px;padding:20px 22px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.7)}#am h2{margin:0 0 8px;color:#f5c542;font-size:1.35rem}#am p{margin:6px 0 12px;font-size:.95rem;line-height:1.35}#am button{margin:5px;padding:10px 16px;font-size:1rem}#am img{width:64px;height:64px;border-radius:50%;border:2px solid #f5c542;object-fit:cover}#am .fb{background:#1877f2;color:#fff;border:0;border-radius:6px;padding:11px 18px;font-weight:700;cursor:pointer;width:260px}#am .er{color:#ff8a80;min-height:1.2em}#gbtn{display:flex;justify-content:center;margin:8px 0;min-height:44px}';document.head.appendChild(st);
+const am=document.createElement('div');am.id='am';am.setAttribute('role','dialog');am.setAttribute('aria-label','Account');document.body.appendChild(am);
+const ab=document.createElement('button');ab.id='accb';$('bar1').appendChild(ab);
+let S={sess:ls('cl_sess'),prof:null},cfg=null,busy=false;try{S.prof=JSON.parse(ls('cl_prof')||'null')}catch(e){}
+const toast=t=>{const z=$('tz');if(!z)return;z.textContent=t;z.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>z.classList.remove('on'),3000)};
+const api=(p,m,b)=>fetch(p,{method:m||'GET',headers:Object.assign({'Content-Type':'application/json'},S.sess?{Authorization:'Bearer '+S.sess}:{}),body:b?JSON.stringify(b):undefined}).then(r=>r.json().catch(()=>({})).then(j=>({ok:r.ok,s:r.status,j})));
+const label=()=>{ab.textContent=S.prof?'👤 '+String(S.prof.name||'Account').split(' ')[0]:'👤 Sign in'};label();
+function merge(sv){const l=__wal.get();__wal.set({coins:sv.coins,points:Math.max(l.points,sv.points),wins:Math.max(l.wins,sv.wins),unl:Math.max(l.unl,sv.unl),d:Object.assign({},l.d,sv.d)})}
+function gone(){S={sess:null,prof:null};ls('cl_sess',null);ls('cl_prof',null);label()}
+let pt=0;window.__push=()=>{if(!S.sess)return;clearTimeout(pt);pt=setTimeout(async()=>{pt=0;const r=await api('/api/data','PUT',{data:__wal.get()}).catch(()=>null);if(r&&r.s===401)gone()},1200)};
+async function pull(){if(!S.sess||pt)return;const r=await api('/api/me').catch(()=>null);if(!r)return;if(r.s===401){gone();return}if(r.ok){S.prof=r.j.profile;ls('cl_prof',JSON.stringify(S.prof));merge(r.j.data);label()}}
+pull();document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
+async function login(provider,token){if(busy)return;busy=true;const er=am.querySelector('.er');if(er)er.textContent='Signing in…';
+ const r=await api('/api/login','POST',{provider,token,local:__wal.get()}).catch(()=>null);busy=false;
+ if(!r||!r.ok){if(er)er.textContent=r&&r.s===429?'Too many tries. Wait a minute.':'Sign-in failed. Please try again.';return}
+ S.sess=r.j.session;S.prof=r.j.profile;ls('cl_sess',S.sess);ls('cl_prof',JSON.stringify(S.prof));if(!r.j.isNew){merge(r.j.data);window.__push()}label();am.style.display='none';toast('Signed in as '+S.prof.name+' – progress saved to your account')}
+const load=src=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.async=true;e.onload=ok;e.onerror=no;document.head.appendChild(e)});
+async function show(){$('bar1').closest('body').classList.remove('menu');am.style.display='block';
+ if(S.prof){am.innerHTML='<h2>Your account</h2>'+(S.prof.pic?'<img alt="" referrerpolicy="no-referrer">':'')+'<p><b></b><br><span></span></p><p>Your coins, points and levels are saved to this account. Sign in with the same ID on any device to get them there.</p><button id="so">Sign out</button><button id="ax">Close</button>';
+  const im=am.querySelector('img');if(im)im.src=S.prof.pic;am.querySelector('b').textContent=S.prof.name;am.querySelector('span').textContent='Signed in with '+S.prof.provider;
+  $('ax').onclick=()=>{am.style.display='none'};$('so').onclick=async()=>{await api('/api/logout','POST').catch(()=>0);gone();__wal.set({coins:0,points:0,wins:0,d:{},unl:1});am.style.display='none';toast('Signed out')};return}
+ am.innerHTML='<h2>Sign in</h2><p>Create your game account with Google or Facebook. Your coins, points and levels will follow you to any device.</p><div id="gbtn"></div><div id="fbw"></div><div class="er"></div><button id="ax">Close</button>';$('ax').onclick=()=>{am.style.display='none'};
+ const er=am.querySelector('.er');if(!cfg){try{const r=await fetch('/api/config');cfg=await r.json()}catch(e){cfg=null}}
+ if(!cfg){er.textContent='Accounts need the game server (server.js). Open the game from your deployed site.';return}
+ if(!cfg.google&&!cfg.facebook){er.textContent='Sign-in is not set up on this server yet.';return}
+ if(cfg.google){try{await load('https://accounts.google.com/gsi/client');google.accounts.id.initialize({client_id:cfg.google,callback:x=>login('google',x.credential)});google.accounts.id.renderButton($('gbtn'),{theme:'filled_black',size:'large',width:260})}catch(e){er.textContent='Could not load Google sign-in.'}}
+ if(cfg.facebook){const b=document.createElement('button');b.className='fb';b.textContent='Continue with Facebook';$('fbw').appendChild(b);b.onclick=async()=>{try{if(!window.FB){await load('https://connect.facebook.net/en_US/sdk.js')}FB.init({appId:cfg.facebook,cookie:false,xfbml:false,version:'v19.0'});FB.login(x=>{if(x&&x.authResponse)login('facebook',x.authResponse.accessToken)},{scope:'public_profile'})}catch(e){er.textContent='Could not load Facebook sign-in.'}}}}
+ab.onclick=show;
 })();
 </script>
 </body>
