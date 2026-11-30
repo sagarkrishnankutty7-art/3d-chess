@@ -135,7 +135,6 @@ body.cm:not(.ff) #menu .qh{display:none}body.cmpOn #qb [data-t="Hint"],body.cmpO
 .pc b{display:block;font-size:1rem}.pc small{display:block;min-height:1.1em;font-size:1rem;letter-spacing:1px;color:#e8e0cc}#pc1{top:calc(env(safe-area-inset-top,0px) + 66px)}#pc2{bottom:calc(env(safe-area-inset-bottom,0px) + 14px)}
 </style>
 <style>/* Face to face and Seated players removed from the game */#ffb,#sb,#seatp{display:none!important}</style>
-<style>#am .tb{display:flex;gap:6px;justify-content:center;margin:4px 0}#am .tb button{margin:0;padding:7px 14px;font-size:.95rem;border-radius:999px;border:1px solid #4a5a78;background:#1b2538;color:#fff;cursor:pointer}#am .tb button.on{background:#f5c542;color:#1a1408;border-color:#f5c542;font-weight:700}#am input{display:block;width:100%;margin:6px 0;font:inherit;font-size:1rem;padding:9px 12px;border-radius:10px;border:1px solid #4a5a78;background:#1b2538;color:#fff}#am .rw{display:flex;gap:6px;justify-content:center}#am .rw button{margin:6px 0 2px;flex:1}#am #gbtn:empty,#am #fbw:empty{display:none}#am #ain{background:#f5c542;color:#1a1408;font-weight:700;border:0;border-radius:8px;cursor:pointer}#am #acr{border-radius:8px;cursor:pointer}</style>
 </head>
 <body>
 <canvas id="bgc"></canvas>
@@ -825,8 +824,6 @@ rebuild();
 <script>
 /* Only needed if this page is hosted somewhere OTHER than the chess server: put the server address between the quotes, e.g. https://your-chess.onrender.com */
 window.CHESS_RELAY="";
-/* If this page is on GitHub Pages and server.js runs somewhere else (e.g. Render), put the server address here, e.g. https://my-chess.onrender.com */
-window.CHESS_API="";
 </script>
 <script>(function(){
 let ctx=null,on=true;try{on=localStorage.getItem('cl_sfx')!=='0'}catch(e){}
@@ -866,7 +863,6 @@ function clean(d){
   if('q' in d)o.q=d.q?1:0;
   if(typeof d.mv==='string')o.mv=d.mv.slice(0,2000);
   if(typeof d.cl==='string')o.cl=d.cl.slice(0,1500);
-  if(typeof d.rm==='number')o.rm=Math.max(0,Math.min(1e6,d.rm|0));
   return o;
 }
 function makeRoom(name,asHost){
@@ -1016,14 +1012,14 @@ function makeRelay(base,name,asHost){
     };
     function open(){
       if(left)return;dialAt=Date.now();var w;
-      try{w=new WebSocket(wsb+'/ws?room='+encodeURIComponent(name)+'&id='+me+(asHost?'&host=1':'')+(rc?'&rc=1':''))}
+      try{w=new WebSocket(wsb+'/ws?room='+encodeURIComponent(name)+'&id='+me+(asHost?'&host=1':'')+(rc?'&rc=1':'')+'&s='+encodeURIComponent((function(){try{return localStorage.getItem('cl_sess')||''}catch(e){return ''}})()))}
       catch(e){if(!settled)fail(new Error('neterr'));return}
       ws=w;
       w.onopen=function(){if(ws===w)try{w.send(JSON.stringify({t:'p',d:mine}))}catch(e){}};
       w.onmessage=function(ev){
         if(ws!==w||left)return;var m;try{m=JSON.parse(ev.data)}catch(e){return}
         if(m.t==='s'&&m.all&&typeof m.all==='object'){lastRx=Date.now();st=m.all;st[me]=Object.assign({},mine);rc=1;if(!settled)done();else notify()}
-        else if(m.t==='err'&&!settled){fail(new Error(m.e==='taken'?'taken':m.e==='notfound'?'notfound':m.e==='full'?'full':'neterr'))}
+        else if(m.t==='err'&&!settled){fail(new Error(m.e==='taken'?'taken':m.e==='notfound'?'notfound':m.e==='full'?'full':m.e==='auth'?'auth':'neterr'))}
       };
       w.onclose=function(){if(ws===w){ws=null;if(!settled)fail(new Error('neterr'))}};
       w.onerror=function(){};
@@ -1058,7 +1054,7 @@ function menu(){view('<h2>Competition</h2><p>Play a friend on another device.</p
 function joinForm(){view('<h2>Join competition</h2><p>Enter the code your friend is showing.</p><input id="ci" maxlength="6" autocomplete="off" autocapitalize="characters"><div class="er" id="ce"></div><button id="cj">Join</button><button id="cbk">Back</button>',()=>{const i=$('#ci');i.focus();$('#cbk').onclick=menu;$('#cj').onclick=()=>join(i.value.trim().toUpperCase());i.onkeydown=e=>{if(e.key==='Enter')$('#cj').click()}})}
 async function getR(){if(R)return R;try{R=await window.claude.use('room')}catch(e){R=null}if(!R)R=window.__p2p||null;return R}
 const noRoom='Competition needs an internet connection.';
-const errTxt=e=>{const m=e&&e.message;return m==='nolib'?'Could not load the connection service. Check your internet and try again.':m==='notfound'?'Competition not found. Check the code, and make sure your friend is still on the code screen.':m==='taken'?'That code is already in use. Try again.':m==='full'?'This competition already has two players.':'Could not reach the other device. Check that both are online and try again.'};
+const errTxt=e=>{const m=e&&e.message;if(m==='auth')return 'Please sign in again to play a competition.';return m==='nolib'?'Could not load the connection service. Check your internet and try again.':m==='notfound'?'Competition not found. Check the code, and make sure your friend is still on the code screen.':m==='taken'?'That code is already in use. Try again.':m==='full'?'This competition already has two players.':'Could not reach the other device. Check that both are online and try again.'};
 async function create(){const r=await getR();if(!r){view('<h2>Not available</h2><p></p><button id="cbk">Back</button>',()=>{$('p').textContent=noRoom;$('#cbk').onclick=menu});return}
  view('<h2>Creating…</h2>');let code,room,lastE;for(let k=0;k<4;k++){code=Array.from({length:6},()=>AL[Math.random()*AL.length|0]).join('');try{room=await r.join(rn(code),{host:true})}catch(e){lastE=e;if(e&&e.message==='nolib')break;continue}
   await room.presence({role:'host',ready:false,mv:''});await sleep(900);if(!room.peers().some(p=>!p.isMe&&p.presence.role==='host'))break;await room.leave();room=null}
@@ -1074,7 +1070,7 @@ const opp=()=>cmp&&cmp.room.peers().find(p=>!p.isMe&&(p.presence.role==='host'||
 function lobby(){const o=opp();view('<h2>Competition</h2>'+(cmp.role==='host'?'<p>Share this code with your friend:</p><div class="code"></div>':'<p>Code: <b class="cd"></b></p>')+'<p id="cs"></p><button id="st2">Start</button><button id="qt">Quit</button>',()=>{const c=$('.code')||$('.cd');c.textContent=cmp.code;$('#st2').onclick=()=>{cmp.ready=true;cmp.room.presence({ready:true,mv:''});if(cmp.active)return;lobby();check()};$('#qt').onclick=quit;
   $('#cs').textContent=!o?'Waiting for your friend to join…':!cmp.ready?'Friend joined. Press Start.':!o.presence.ready?'Waiting for your friend to press Start…':'Starting…';$('#st2').disabled=!o||cmp.ready;$('#st2').style.opacity=$('#st2').disabled?.5:1})}
 function check(){const o=opp();if(cmp&&!cmp.active&&cmp.ready&&o&&o.presence.ready)begin()}
-function begin(){close();if(ff)setFF(false);if(seated)setSeated(false);mode.value='two';window.__cmpCol=cmp.col;cmp.active=true;cmp.mv='';cmp.awd=0;cmp.dawd=0;endShown=false;reset();if(cmp.col==='b')az=Math.PI;document.getElementById('b2d').classList.toggle('rv',cmp.col==='b');setTimeout(fit,60)}
+function begin(){close();if(ff)setFF(false);if(seated)setSeated(false);mode.value='two';window.__cmpCol=cmp.col;cmp.active=true;cmp.mv='';cmp.awd=0;endShown=false;reset();if(cmp.col==='b')az=Math.PI;document.getElementById('b2d').classList.toggle('rv',cmp.col==='b');setTimeout(fit,60)}
 
 const chb=document.createElement('button');chb.id='chb';chb.setAttribute('aria-label','Chat');chb.innerHTML='💬<i id="chn"></i>';
 const chp=document.createElement('div');chp.id='chp';chp.innerHTML='<div class="h"><span>Chat</span><button id="chx" aria-label="Close chat">✕</button></div><div id="chl"></div><div class="qr"></div><div class="ir"><input id="chi" maxlength="140" placeholder="Type a message" autocomplete="off"><button id="chs">Send</button></div>';
@@ -1090,25 +1086,21 @@ chb.onclick=()=>{const on=chp.style.display==='flex';chp.style.display=on?'none'
 document.getElementById('chx').onclick=()=>{chp.style.display='none'};
 document.getElementById('chs').onclick=()=>{const i=document.getElementById('chi');chatSend(i.value);i.value=''};
 document.getElementById('chi').onkeydown=e=>{if(e.key==='Enter')document.getElementById('chs').click()};setU(0);
-function onPeers(){if(!cmp)return;const o=opp();chatIn(o);rmGo();rmUi();
+function onPeers(){if(!cmp)return;const o=opp();chatIn(o);
  if(!cmp.active){if(!box.querySelector('#cs')&&box.style.display==='block'&&!box.querySelector('#rm')){}else if(box.querySelector('#cs'))lobby();check();return}
- if(o){lostT=0;if(o.presence.q){if(!cmp.qd){cmp.qd=1;const was=endShown;if(!was&&cmp.mv.length>=4&&!cmp.awd){cmp.awd=1;cwAward('comp')}endShown=false;over(was?'Your friend left the competition.':'Your friend quit. You win.',false)}return}const om=o.presence.mv||'';
+ if(o){lostT=0;if(o.presence.q){if(cmp.mv.length>=20&&!cmp.awd){cmp.awd=1;cwAward('comp')}over('Your friend quit. You win.',false);return}const om=o.presence.mv||'';
   if(om.length>cmp.mv.length&&om.startsWith(cmp.mv)){for(let i=cmp.mv.length;i<om.length;i+=2){const f=om.charCodeAt(i)-48,t=om.charCodeAt(i+1)-48,m=legal(s).find(m=>m.f===f&&m.t===t);if(!m)break;hist.push(s);s=apply(s,m);last=m;sel=-1;targets=[];anim={m,t0:performance.now()};cmp.mv+=om.slice(i,i+2)}rebuild()}
   else if(om.length>cmp.mv.length){let ns=init(),nh=[],ok=true,lm=null;for(let i=0;i<om.length;i+=2){const f=om.charCodeAt(i)-48,t=om.charCodeAt(i+1)-48,m=legal(ns).find(m=>m.f===f&&m.t===t);if(!m){ok=false;break}nh.push(ns);ns=apply(ns,m);lm=m}if(ok){s=ns;hist=nh;last=lm;sel=-1;targets=[];anim=lm?{m:lm,t0:performance.now()}:null;cmp.mv=om;rebuild()}}}
  else if(!endShown&&!lostT){lostT=setTimeout(()=>{lostT=0;if(cmp&&cmp.active&&!opp())over('Your friend disconnected.',false)},3500)}}
-function over(msg,rematch){if(endShown)return;endShown=true;view('<h2></h2><p id="rmn"></p>'+(rematch?'<button id="rm">Rematch</button>':'')+'<button id="ex">Exit</button>',()=>{$('h2').textContent=msg;$('#ex').onclick=quit;if(rematch){$('#rm').onclick=voteRm;rmUi()}})}
-function voteRm(){if(!cmp||!endShown)return;const n=(cmp.round|0)+1;if(cmp.rmv===n)return;cmp.rmv=n;cmp.room.presence({rm:n,mv:''});rmUi();rmGo()}
-function rmUi(){if(!cmp||!endShown)return;const b=$('#rm'),n=$('#rmn');if(!b||!n)return;const o=opp(),k=(cmp.round|0)+1,me=cmp.rmv===k,th=!!(o&&o.presence.rm>=k);
- n.textContent=me&&!th?'Waiting for your friend to accept the rematch…':th&&!me?'Your friend wants a rematch. Press Rematch to start.':'';b.disabled=me;b.style.opacity=me?.5:1}
-function rmGo(){if(!cmp||!endShown)return;const k=(cmp.round|0)+1,o=opp();if(cmp.rmv===k&&o&&o.presence.rm>=k){cmp.round=k;cmp.col=cmp.col==='w'?'b':'w';cmp.qd=0;begin()}}
+function over(msg,rematch){if(endShown)return;endShown=true;view('<h2></h2>'+(rematch?'<button id="rm">Rematch</button>':'')+'<button id="ex">Exit</button>',()=>{$('h2').textContent=msg;$('#ex').onclick=quit;if(rematch)$('#rm').onclick=()=>{cmp.active=false;cmp.ready=false;cmp.mv='';cmp.room.presence({ready:false,mv:''});endShown=false;lobby()}})}
 async function quit(){if(!cmp)return;const c=cmp;cmp=null;chatReset();window.__cmpCol=null;try{c.un&&c.un();await c.room.presence({q:1});await sleep(200);await c.room.leave()}catch(e){}
  close();hideUi(false);document.getElementById('b2d').classList.remove('rv');mode.value=c.prev;reset();setTimeout(fit,60)}
 cb.onclick=()=>{bd.classList.remove('menu');menu()};qb.onclick=quit;
 const _click=click;click=i=>{if(cmp&&cmp.active&&s.turn!==cmp.col)return;_click(i)};
 const _play=play;play=m=>{if(cmp&&cmp.active&&s.turn!==cmp.col)return;_play(m);if(cmp&&cmp.active){cmp.mv+=String.fromCharCode(48+m.f,48+m.t);cmp.room.presence({mv:cmp.mv})}};
 const _rb=rebuild;rebuild=()=>{_rb();if(!cmp||!cmp.active)return;const ms=legal(s),chk=inChk(s);let t,res=null;
- if(!ms.length){if(chk){const win=s.turn!==cmp.col;t=win?'You win':'You lose';res=t+'!'}else{t=dead(s)?'DRAW \u2013 INSUFFICIENT MATERIAL':'Draw';res=t}}else t=s.turn===cmp.col?'Your move'+(chk?' · check':''):'Friend\'s move';
- st.textContent=t;st.classList.toggle('win',!!res&&t==='You win');if(res==='You win!'&&!cmp.awd){cmp.awd=1;cwAward('comp')}else if(res&&res!=='You win!'&&res!=='You lose!'&&!cmp.dawd){cmp.dawd=1;cwAward('draw')}if(res&&!endShown)setTimeout(()=>{if(cmp&&cmp.active)over(res,true)},600)};
+ if(!ms.length){if(chk){const win=s.turn!==cmp.col;t=win?'You win':'You lose';res=t+'!'}else{t='Draw';res='Draw'}}else t=s.turn===cmp.col?'Your move'+(chk?' · check':''):'Friend\'s move';
+ st.textContent=t;st.classList.toggle('win',!!res&&t==='You win');if(res==='You win!'&&!cmp.awd&&cmp.mv.length>=20){cmp.awd=1;cwAward('comp')}if(res&&!endShown)setTimeout(()=>{if(cmp&&cmp.active)over(res,true)},1100)};
 })();
 </script>
 <script>(function(){
@@ -1121,11 +1113,11 @@ const fmt=n=>n.toLocaleString('en-US');
 function toast(t,ms){tz.textContent=t;tz.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>tz.classList.remove('on'),ms||2600)}
 function hudUp(){hud.textContent='🪙 '+fmt(W.coins)+'  ⭐ '+fmt(W.points)}
 const lvCoins=L=>50+Math.round((L-1)*50/24);
-window.cwAward=(kind,L)=>{let c,p;if(kind==='comp'){c=100;p=50;W.wins++}else if(kind==='draw'){c=50;p=25}else{c=lvCoins(L);p=10*L;W.d[L]=1}W.coins+=c;W.points+=p;save();hudUp();toast('+'+c+' 🪙  +'+p+' ⭐');if(wl.style.display==='block')shop();return{c,p}};
+window.cwAward=(kind,L)=>{let c,p;if(kind==='comp'){c=100;p=50;W.wins++}else{c=lvCoins(L);p=10*L;W.d[L]=1}W.coins+=c;W.points+=p;save();hudUp();toast('+'+c+' 🪙  +'+p+' ⭐');if(wl.style.display==='block')shop();return{c,p}};
 function setUnl(n){LV.unl=n;try{localStorage.setItem('cl_unl',n)}catch(e){}LV.fillL(n);window.__push&&window.__push()}
 const stars=L=>{const n=Math.max(1,Math.ceil(L/5));return'★'.repeat(n)+'☆'.repeat(5-n)};
 function shop(){wl.style.display='block';const inC=bd.classList.contains('cmpOn');
- let h='<h2>Rewards & Levels</h2><div class="tot"><span>🪙 <b>'+fmt(W.coins)+'</b> coins</span><span>⭐ <b>'+fmt(W.points)+'</b> points</span><span>🏆 <b>'+W.wins+'</b> competition wins</span></div><p style="margin:0 0 6px;font-size:.88rem;opacity:.85">Win a competition: +100 🪙 (a draw gives both players +50 🪙). Complete a level: +50 to +100 🪙. Unlock the next level by winning it, or buy it with coins.</p><div id="rows"></div><div style="text-align:center;margin-top:10px"><button id="wx">Close</button></div>';
+ let h='<h2>Rewards & Levels</h2><div class="tot"><span>🪙 <b>'+fmt(W.coins)+'</b> coins</span><span>⭐ <b>'+fmt(W.points)+'</b> points</span><span>🏆 <b>'+W.wins+'</b> competition wins</span></div><p style="margin:0 0 6px;font-size:.88rem;opacity:.85">Win a competition: +100 🪙. Complete a level: +50 to +100 🪙. Unlock the next level by winning it, or buy it with coins.</p><div id="rows"></div><div style="text-align:center;margin-top:10px"><button id="wx">Close</button></div>';
  wl.innerHTML=h;const rows=wl.querySelector('#rows');
  for(let L=1;L<=NL;L++){const r=document.createElement('div');r.className='r'+(L>LV.unl+1?' lk':'');
   const b=document.createElement('b');b.textContent='Level '+L;const sp=document.createElement('span');sp.textContent=NAMES[L-1];const em=document.createElement('em');em.textContent=stars(L);r.append(b,sp,em);
@@ -1255,10 +1247,9 @@ const $=id=>document.getElementById(id),ls=(k,v)=>{try{if(v===undefined)return l
 const st=document.createElement('style');st.textContent='#am{display:none;position:fixed;z-index:66;left:50%;top:46%;transform:translate(-50%,-50%);width:min(92vw,380px);background:rgba(10,16,28,.98);color:#fff;border:2px solid #f5c542;border-radius:16px;padding:20px 22px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.7)}#am h2{margin:0 0 8px;color:#f5c542;font-size:1.35rem}#am p{margin:6px 0 12px;font-size:.95rem;line-height:1.35}#am button{margin:5px;padding:10px 16px;font-size:1rem}#am img{width:64px;height:64px;border-radius:50%;border:2px solid #f5c542;object-fit:cover}#am .fb{background:#1877f2;color:#fff;border:0;border-radius:6px;padding:11px 18px;font-weight:700;cursor:pointer;width:260px}#am .er{color:#ff8a80;min-height:1.2em}#gbtn{display:flex;justify-content:center;margin:8px 0;min-height:44px}';document.head.appendChild(st);
 const am=document.createElement('div');am.id='am';am.setAttribute('role','dialog');am.setAttribute('aria-label','Account');document.body.appendChild(am);
 const ab=document.createElement('button');ab.id='accb';$('bar1').appendChild(ab);
-let S={sess:ls('cl_sess'),prof:null},cfg=null,busy=false;try{S.prof=JSON.parse(ls('cl_prof')||'null')}catch(e){}
+let S={sess:ls('cl_sess'),prof:null},cfg=null,busy=false,need=false;const gate={};try{S.prof=JSON.parse(ls('cl_prof')||'null')}catch(e){}
 const toast=t=>{const z=$('tz');if(!z)return;z.textContent=t;z.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>z.classList.remove('on'),3000)};
-const apiBase=()=>String(window.CHESS_API||window.CHESS_RELAY||'').replace(/\/+$/,'');
-const api=(p,m,b)=>fetch(apiBase()+p,{method:m||'GET',headers:Object.assign({'Content-Type':'application/json'},S.sess?{Authorization:'Bearer '+S.sess}:{}),body:b?JSON.stringify(b):undefined}).then(r=>r.json().catch(()=>({})).then(j=>({ok:r.ok,s:r.status,j})));
+const api=(p,m,b)=>fetch(p,{method:m||'GET',headers:Object.assign({'Content-Type':'application/json'},S.sess?{Authorization:'Bearer '+S.sess}:{}),body:b?JSON.stringify(b):undefined}).then(r=>r.json().catch(()=>({})).then(j=>({ok:r.ok,s:r.status,j})));
 const label=()=>{ab.textContent=S.prof?'👤 '+String(S.prof.name||'Account').split(' ')[0]:'👤 Sign in'};label();
 function merge(sv){const l=__wal.get();__wal.set({coins:sv.coins,points:Math.max(l.points,sv.points),wins:Math.max(l.wins,sv.wins),unl:Math.max(l.unl,sv.unl),d:Object.assign({},l.d,sv.d)})}
 function gone(){S={sess:null,prof:null};ls('cl_sess',null);ls('cl_prof',null);label()}
@@ -1268,51 +1259,21 @@ pull();document.addEventListener('visibilitychange',()=>{if(!document.hidden)pul
 async function login(provider,token){if(busy)return;busy=true;const er=am.querySelector('.er');if(er)er.textContent='Signing in…';
  const r=await api('/api/login','POST',{provider,token,local:__wal.get()}).catch(()=>null);busy=false;
  if(!r||!r.ok){if(er)er.textContent=r&&r.s===429?'Too many tries. Wait a minute.':'Sign-in failed. Please try again.';return}
- S.sess=r.j.session;S.prof=r.j.profile;ls('cl_sess',S.sess);ls('cl_prof',JSON.stringify(S.prof));if(!r.j.isNew){merge(r.j.data);window.__push()}label();am.style.display='none';toast('Signed in as '+S.prof.name+' – progress saved to your account')}
+ S.sess=r.j.session;S.prof=r.j.profile;ls('cl_sess',S.sess);ls('cl_prof',JSON.stringify(S.prof));if(!r.j.isNew){merge(r.j.data);window.__push()}label();am.style.display='none';toast('Signed in as '+S.prof.name+' – progress saved to your account');if(need){need=false;gate.go()}}
 const load=src=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.async=true;e.onload=ok;e.onerror=no;document.head.appendChild(e)});
-function localForm(){const er=am.querySelector('.er');if(er)er.textContent='';const w=document.createElement('div');
- const p=document.createElement('p');p.textContent='You can still play with a profile saved on this device. It will not follow you to other devices.';
- const i=document.createElement('input');i.type='text';i.maxLength=14;i.placeholder='Your name';i.setAttribute('aria-label','Your name');i.style.cssText='font:inherit;padding:8px 10px;border-radius:8px;border:1px solid #4a5a78;background:#1b2538;color:#fff;margin:6px 0;width:80%;text-align:center';
- const b=document.createElement('button');b.textContent='Continue on this device';
- b.onclick=()=>{const n=i.value.replace(/\s+/g,' ').trim().slice(0,14);if(!n){i.focus();return}S.prof={name:n,provider:'this device',local:1};ls('cl_prof',JSON.stringify(S.prof));label();am.style.display='none';toast('Welcome, '+n+'!')};
- i.onkeydown=e=>{if(e.key==='Enter')b.click()};w.append(p,i,document.createElement('br'),b);am.insertBefore(w,$('ax'))}
-async function show(){$('bar1').closest('body').classList.remove('menu');am.style.display='block';
- if(S.prof){am.innerHTML='<h2>Your account</h2>'+(S.prof.pic?'<img alt="" referrerpolicy="no-referrer">':'')+'<p><b></b><br><span></span></p><p class="ac">Your coins, points and levels are saved to this account. Sign in with the same ID on any device to get them there.</p><button id="so">Sign out</button><button id="ax">Close</button>';
-  const im=am.querySelector('img');if(im)im.src=S.prof.pic;am.querySelector('b').textContent=S.prof.name;am.querySelector('span').textContent='Signed in with '+S.prof.provider;if(S.prof.local)am.querySelector('.ac').textContent='This profile is saved on this device only. Coins and levels stay on this device.';
-  $('ax').onclick=()=>{am.style.display='none'};$('so').onclick=async()=>{if(S.prof&&S.prof.local){gone();am.style.display='none';toast('Signed out');return}await api('/api/logout','POST').catch(()=>0);gone();__wal.set({coins:0,points:0,wins:0,d:{},unl:1});am.style.display='none';toast('Signed out')};return}
- am.innerHTML='<h2>Sign in</h2><p>Connecting…</p><div class="er"></div><button id="ax">Close</button>';$('ax').onclick=()=>{am.style.display='none'};
- if(!cfg){try{const r=await api('/api/config');if(r.ok&&r.j&&r.j.ok)cfg=r.j}catch(e){cfg=null}}
- if(!cfg){am.querySelector('p').textContent='Signing in on all your devices needs the game server, which is not connected right now.';localForm();return}
- form()}
-function form(){let mode='email';
- am.innerHTML='<h2>Sign in</h2><p>Use your email or mobile number. Sign in with the same ID on any device to get your coins and levels there.</p><div class="tb"><button type="button" data-m="email" class="on">Email</button><button type="button" data-m="phone">Mobile number</button></div><input id="aid" type="email" inputmode="email" autocomplete="username" placeholder="Email address" aria-label="Email address"><input id="apw" type="password" autocomplete="current-password" placeholder="Password (6 or more characters)" aria-label="Password"><input id="anm" type="text" maxlength="14" placeholder="Your name (optional, for a new account)" aria-label="Your name"><div class="rw"><button type="button" id="ain">Sign in</button><button type="button" id="acr">Create account</button></div><div class="er"></div><div id="gbtn"></div><div id="fbw"></div><button id="ax">Close</button>';
- $('ax').onclick=()=>{am.style.display='none'};
- const idI=$('aid'),er=am.querySelector('.er');
- const setMode=m=>{mode=m;am.querySelectorAll('.tb button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));idI.value='';
-  if(m==='email'){idI.type='email';idI.inputMode='email';idI.autocomplete='username';idI.placeholder='Email address'}else{idI.type='tel';idI.inputMode='tel';idI.autocomplete='tel';idI.placeholder='Mobile number, e.g. +91 98765 43210'}idI.setAttribute('aria-label',idI.placeholder);er.textContent=''};
- am.querySelectorAll('.tb button').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
- const norm=()=>{const v=idI.value.trim();if(mode==='email'){const e=v.toLowerCase();return e.length<=254&&/^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(e)?e:null}const p=v.replace(/[\s\-().]/g,'');return/^\+?\d{8,15}$/.test(p)?p:null};
- async function go(create){if(busy)return;const id=norm(),pass=$('apw').value;
-  if(!id){er.textContent=mode==='email'?'Enter a valid email address.':'Enter a valid mobile number (8 to 15 digits, add your country code).';return}
-  if(pass.length<6){er.textContent='The password needs 6 or more characters.';return}
-  busy=true;er.textContent=create?'Creating your account…':'Signing in…';
-  const r=await api('/api/login','POST',{provider:mode,id,password:pass,create,name:$('anm').value.trim().slice(0,14),local:__wal.get()}).catch(()=>null);busy=false;
-  if(!r||r.s===404||r.s===0){er.textContent='Cannot reach the game server. Check your internet and try again.';return}
-  if(!r.ok){const e=r.j&&r.j.error;er.textContent=r.s===429?'Too many tries. Wait a few minutes.':e==='exists'?'This ID already has an account. Tap Sign in instead.':e==='bad'?'Wrong ID or password. If you are new, tap Create account.':e==='weak'?'The password needs 6 or more characters.':'Could not sign in. Please try again.';return}
-  S.sess=r.j.session;S.prof=r.j.profile;ls('cl_sess',S.sess);ls('cl_prof',JSON.stringify(S.prof));if(!r.j.isNew){merge(r.j.data);window.__push()}label();am.style.display='none';toast((r.j.isNew?'Account created – ':'Welcome back, ')+S.prof.name+'. Progress is saved to your account.')}
- $('ain').onclick=()=>go(false);$('acr').onclick=()=>go(true);
- $('apw').onkeydown=e=>{if(e.key==='Enter')go(false)};
- if(cfg.google){load('https://accounts.google.com/gsi/client').then(()=>{google.accounts.id.initialize({client_id:cfg.google,callback:x=>login('google',x.credential)});google.accounts.id.renderButton($('gbtn'),{theme:'filled_black',size:'large',width:260})}).catch(()=>{er.textContent='Could not load Google sign-in.'})}
- if(cfg.facebook){const b=document.createElement('button');b.type='button';b.className='fb';b.textContent='Continue with Facebook';$('fbw').appendChild(b);b.onclick=async()=>{try{if(!window.FB){await load('https://connect.facebook.net/en_US/sdk.js')}FB.init({appId:cfg.facebook,cookie:false,xfbml:false,version:'v19.0'});FB.login(x=>{if(x&&x.authResponse)login('facebook',x.authResponse.accessToken)},{scope:'public_profile'})}catch(e){er.textContent='Could not load Facebook sign-in.'}}}}
-ab.onclick=show;
+async function show(note){$('bar1').closest('body').classList.remove('menu');am.style.display='block';
+ if(S.prof){am.innerHTML='<h2>Your account</h2>'+(S.prof.pic?'<img alt="" referrerpolicy="no-referrer">':'')+'<p><b></b><br><span></span></p><p>Your coins, points and levels are saved to this account. Sign in with the same ID on any device to get them there.</p><button id="so">Sign out</button><button id="ax">Close</button>';
+  const im=am.querySelector('img');if(im)im.src=S.prof.pic;am.querySelector('b').textContent=S.prof.name;am.querySelector('span').textContent='Signed in with '+S.prof.provider;
+  $('ax').onclick=()=>{am.style.display='none'};$('so').onclick=async()=>{await api('/api/logout','POST').catch(()=>0);gone();__wal.set({coins:0,points:0,wins:0,d:{},unl:1});am.style.display='none';toast('Signed out')};return}
+ am.innerHTML='<h2>Sign in</h2>'+(note?'<p style="color:#f5c542"><b></b></p>':'')+'<p>Create your game account with Google or Facebook. Your coins, points and levels will follow you to any device.</p><div id="gbtn"></div><div id="fbw"></div><div class="er"></div><button id="ax">Close</button>';$('ax').onclick=()=>{am.style.display='none'};if(note)am.querySelector('p b').textContent=note;
+ const er=am.querySelector('.er');if(!cfg){try{const r=await fetch('/api/config');cfg=await r.json()}catch(e){cfg=null}}
+ if(!cfg){er.textContent='Accounts need the game server (server.js). Open the game from your deployed site.';return}
+ if(!cfg.google&&!cfg.facebook){er.textContent='Sign-in is not set up on this server yet.';return}
+ if(cfg.google){try{await load('https://accounts.google.com/gsi/client');google.accounts.id.initialize({client_id:cfg.google,callback:x=>login('google',x.credential)});google.accounts.id.renderButton($('gbtn'),{theme:'filled_black',size:'large',width:260})}catch(e){er.textContent='Could not load Google sign-in.'}}
+ if(cfg.facebook){const b=document.createElement('button');b.className='fb';b.textContent='Continue with Facebook';$('fbw').appendChild(b);b.onclick=async()=>{try{if(!window.FB){await load('https://connect.facebook.net/en_US/sdk.js')}FB.init({appId:cfg.facebook,cookie:false,xfbml:false,version:'v19.0'});FB.login(x=>{if(x&&x.authResponse)login('facebook',x.authResponse.accessToken)},{scope:'public_profile'})}catch(e){er.textContent='Could not load Facebook sign-in.'}}}}
+ab.onclick=()=>show();
+const cmb=$('cmpb');gate.go=cmb.onclick;cmb.onclick=()=>{if(S.sess){gate.go()}else{need=true;show('Sign in to play a competition.')}};
 })();
-</script>
-<script>
-/* Draw by insufficient material: only the two kings are left (FIDE Article 5.2.2). The game stops and no move is allowed. */
-function dead(s){for(let i=0;i<64;i++){const p=s.b[i];if(p&&p!=='K'&&p!=='k')return false}return true}
-{const _l=legal;legal=s=>dead(s)?[]:_l(s)}
-{const _r=rebuild;rebuild=()=>{_r();if(dead(s)){st.textContent='DRAW \u2013 INSUFFICIENT MATERIAL';st.classList.add('win')}}}
-rebuild();
 </script>
 </body>
 </html>
