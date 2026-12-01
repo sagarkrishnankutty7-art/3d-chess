@@ -154,6 +154,23 @@ body.cm:not(.ff) #menu .qh{display:none}body.cmpOn #qb [data-t="Hint"],body.cmpO
 #pfd{display:none;position:fixed;z-index:67;left:50%;top:46%;transform:translate(-50%,-50%);width:min(92vw,380px);background:rgba(10,16,28,.97);color:#fff;border:2px solid #f5c542;border-radius:16px;padding:18px 20px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.7)}
 #pfd h2{margin:0 0 6px;color:#f5c542;font-size:1.25rem}#pfd p{margin:0;font-size:.9rem;opacity:.85}#pfd .done{margin-top:12px;padding:9px 22px;font-size:1rem}
 </style>
+<style>
+#vcb{display:none;position:fixed;left:74px;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);z-index:45;gap:8px;align-items:center}
+body.cmpOn #vcb{display:flex}
+#vcb button{width:48px;height:48px;border-radius:50%;border:2px solid #f0a030;background:rgba(10,16,28,.92);font-size:1.25rem;cursor:pointer;padding:0;color:#fff}
+#vcb button:disabled{opacity:.4}#vcb button.off{background:#5a2a2a;border-color:#c0504d}
+#vcb.idle #vcm,#vcb.idle #vcc,#vcb.idle #vce,#vcb.calling #vcs,#vcb.calling #vcm,#vcb.calling #vcc,#vcb.live #vcs{display:none}
+#vcb #vce{background:#b3261e;border-color:#ff8a80}
+#vcb.calling::after{content:'Calling\2026';color:#fff;font:700 .85rem Georgia,serif;text-shadow:0 1px 3px #000}
+#vin{display:none;position:fixed;z-index:70;left:50%;top:calc(env(safe-area-inset-top,0px) + 70px);transform:translateX(-50%);align-items:center;gap:10px;background:rgba(10,16,28,.97);color:#fff;border:2px solid #f5c542;border-radius:14px;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.6);max-width:94vw;font-size:.95rem}
+#vin button{padding:8px 14px;border-radius:10px;border:0;font-size:.95rem;cursor:pointer;color:#fff}#vin #vij{background:#2e9e5b}#vin #vid{background:#b3261e}
+.pc .av.live{width:76px;height:76px;position:relative;background:#111}
+.pc .av video{width:100%;height:100%;object-fit:cover;display:block}.pc .av video.vl{transform:scaleX(-1)}
+video.vr.hid{position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:0;top:0}
+.pc .av .vb{position:absolute;right:2px;bottom:2px;font-style:normal;font-size:.9rem;text-shadow:0 1px 3px #000}
+#cmp .wl{margin:10px 0;display:flex;flex-direction:column;gap:6px}#cmp .wl p{margin:4px 0;font-size:.95rem}
+#cmp .wl .row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid #4a5a78;border-radius:10px;background:#1b2538}#cmp .wl .row span{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#cmp .wl .row button{margin:0}
+</style>
 </head>
 <body>
 <canvas id="bgc"></canvas>
@@ -889,6 +906,9 @@ function clean(d){
   if(typeof d.ph==='string')o.ph=/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]{20,6000}$/.test(d.ph)?d.ph:'';
   if(typeof d.vc==='string')o.vc=/^[a-z0-9]{4,16}\|\d{1,2}\|\d{1,2}\|\d{1,3}\|[A-Za-z0-9+\/=]{0,20000}$/.test(d.vc)?d.vc:'';
   if(typeof d.va==='string')o.va=d.va.replace(/[^a-z0-9.]/g,'').slice(0,20);
+  if(typeof d.sg==='string')o.sg=/^[a-z0-9]{4,16}\|(offer|answer|bye)\|[A-Za-z0-9+\/=]{0,24000}$/.test(d.sg)?d.sg:'';
+  if(typeof d.sa==='string')o.sa=d.sa.replace(/[^a-z0-9]/g,'').slice(0,16);
+  if(typeof d.cv==='string')o.cv=/^[01]{2}$/.test(d.cv)?d.cv:'';
   return o;
 }
 function makeRoom(name,asHost){
@@ -1071,21 +1091,31 @@ window.__p2p={join:function(name,opt){
 <div id="cmp" role="dialog" aria-label="Competition"></div><button id="cqb">Quit competition</button>
 <script>(function(){
 const box=document.getElementById('cmp'),qb=document.getElementById('cqb'),b1=document.getElementById('bar1'),cb=document.createElement('button');cb.id='cmpb';cb.textContent='Competition';b1.appendChild(cb);
-let cmp=null,R=null,lostT=0,endShown=false;const AL='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let cmp=null,R=null,lostT=0,endShown=false,nbPoll=0;const AL='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const rn=c=>'cmp-'+c.toLowerCase();
-function view(html,wire){box.innerHTML=html;box.style.display='block';if(wire)wire()}
+function view(html,wire){clearInterval(nbPoll);box.innerHTML=html;box.style.display='block';if(wire)wire()}
 const $=q=>box.querySelector(q),close=()=>{box.style.display='none'};
 function hideUi(on){bd.classList.toggle('cmpOn',on);b1.querySelectorAll('button').forEach(b=>{if(/^(Hint|New game|Undo|Face to face|Seated players|Competition)$/.test(b.textContent))b.classList.toggle('chide',on)});[mode,lvl,lvn].forEach(e=>e&&e.classList.toggle('chide',on))}
-function menu(){view('<h2>Competition</h2><p>Play a friend on another device.</p><button id="c1">Create competition</button><button id="c2">Join competition</button><br><button id="cx">Close</button>',()=>{$('#c1').onclick=create;$('#c2').onclick=joinForm;$('#cx').onclick=close})}
+function menu(){view('<h2>Competition</h2><p>Play a friend on another device.</p><button id="c1">Create competition</button><button id="c2">Join competition</button><button id="c3">Play on my Wi-Fi</button><br><button id="cx">Close</button>',()=>{$('#c1').onclick=()=>create();$('#c2').onclick=joinForm;$('#c3').onclick=wifiView;$('#cx').onclick=close})}
+const apiBase2=()=>String(window.CHESS_API||window.CHESS_RELAY||'').replace(/\/+$/,'');
+function wifiView(){view('<h2>Play on my Wi-Fi</h2><p>Two phones on the same Wi-Fi. No code to type.</p><button id="w1">Create a Wi-Fi game</button><div id="wl" class="wl"><p>Looking for games on your Wi-Fi…</p></div><div class="er" id="ce"></div><button id="cbk">Back</button>',()=>{$('#w1').onclick=()=>create(true);$('#cbk').onclick=menu;nbList();nbPoll=setInterval(nbList,3000)})}
+async function nbList(){let list=null;try{const r=await fetch(apiBase2()+'/api/nearby',{cache:'no-store'});if(r.ok){const j=await r.json();if(Array.isArray(j.games))list=j.games}}catch(e){}
+ const wl=$('#wl');if(!wl)return;wl.textContent='';
+ const msg=t=>{const p=document.createElement('p');p.textContent=t;wl.appendChild(p)};
+ if(list===null){clearInterval(nbPoll);msg('Finding games on your Wi-Fi needs the game server, which is not connected right now. You can still play with a code.');const b=document.createElement('button');b.type='button';b.textContent='Join with a code';b.onclick=joinForm;wl.appendChild(b);return}
+ if(!list.length){msg('No games on your Wi-Fi yet. Ask your friend to tap "Create a Wi-Fi game" on their phone.');return}
+ list.forEach(g=>{const row=document.createElement('div');row.className='row';const n=document.createElement('span');n.textContent=(g.name||'Player')+"'s game";const b=document.createElement('button');b.type='button';b.textContent='Join';b.onclick=()=>join(g.code);row.append(n,b);wl.appendChild(row)})}
+function nbOpen(){if(!cmp||!cmp.wifi)return;const send=()=>{if(!cmp||cmp.nbX)return;fetch(apiBase2()+'/api/nearby/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:cmp.code,name:(window.__prof&&__prof.me.nm)||'Player'})}).then(r=>{if(!r.ok)throw 0}).catch(()=>{if(cmp&&!cmp.nbErr){cmp.nbErr=1;if(!cmp.active&&box.querySelector('#cs')&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#pf')))lobby()}})};send();cmp.nbT=setInterval(send,25000)}
+function nbClose(){if(!cmp||!cmp.wifi||cmp.nbX)return;cmp.nbX=1;clearInterval(cmp.nbT);try{fetch(apiBase2()+'/api/nearby/close',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:cmp.code}),keepalive:true}).catch(()=>{})}catch(e){}}
 function joinForm(){view('<h2>Join competition</h2><p>Enter the code your friend is showing.</p><input id="ci" maxlength="6" autocomplete="off" autocapitalize="characters"><div class="er" id="ce"></div><button id="cj">Join</button><button id="cbk">Back</button>',()=>{const i=$('#ci');i.focus();$('#cbk').onclick=menu;$('#cj').onclick=()=>join(i.value.trim().toUpperCase());i.onkeydown=e=>{if(e.key==='Enter')$('#cj').click()}})}
 async function getR(){if(R)return R;try{R=await window.claude.use('room')}catch(e){R=null}if(!R)R=window.__p2p||null;return R}
 const noRoom='Competition needs an internet connection.';
 const errTxt=e=>{const m=e&&e.message;return m==='nolib'?'Could not load the connection service. Check your internet and try again.':m==='notfound'?'Competition not found. Check the code, and make sure your friend is still on the code screen.':m==='taken'?'That code is already in use. Try again.':m==='full'?'This competition already has two players.':'Could not reach the other device. Check that both are online and try again.'};
-async function create(){const r=await getR();if(!r){view('<h2>Not available</h2><p></p><button id="cbk">Back</button>',()=>{$('p').textContent=noRoom;$('#cbk').onclick=menu});return}
+async function create(wifi){const r=await getR();if(!r){view('<h2>Not available</h2><p></p><button id="cbk">Back</button>',()=>{$('p').textContent=noRoom;$('#cbk').onclick=menu});return}
  view('<h2>Creating…</h2>');let code,room,lastE;for(let k=0;k<4;k++){code=Array.from({length:6},()=>AL[Math.random()*AL.length|0]).join('');try{room=await r.join(rn(code),{host:true})}catch(e){lastE=e;if(e&&e.message==='nolib')break;continue}
   await room.presence({role:'host',ready:false,mv:''});await sleep(900);if(!room.peers().some(p=>!p.isMe&&p.presence.role==='host'))break;await room.leave();room=null}
  if(!room){view('<h2>Could not create</h2><p></p><button id="cbk">Back</button>',()=>{$('p').textContent=errTxt(lastE);$('#cbk').onclick=menu});return}
- start(room,code,'host','w')}
+ start(room,code,'host','w');if(wifi===true){cmp.wifi=true;nbOpen()}}
 async function join(code){const r=await getR(),er=$('#ce');if(!r){er.textContent=noRoom;return}if(code.length!==6){er.textContent='The code has 6 letters or numbers.';return}er.textContent='Connecting…';let room;try{room=await r.join(rn(code),{host:false})}catch(e){er.textContent=errTxt(e);return}
  let host=null;for(let i=0;i<20&&!host;i++){host=room.peers().find(p=>!p.isMe&&p.presence.role==='host');if(!host)await sleep(300)}
  if(!host){await room.leave();er.textContent='Competition not found. Check the code.';return}
@@ -1094,9 +1124,9 @@ async function join(code){const r=await getR(),er=$('#ce');if(!r){er.textContent
 function start(room,code,role,col){cmp={room,code,role,col,active:false,mv:'',ready:false,prev:mode.value};endShown=false;lostT=0;cmp.un=room.onPeers(onPeers);if(window.__prof)room.presence(__prof.pres());lobby();hideUi(true);bd.classList.remove('menu')}
 const opp=()=>cmp&&cmp.room.peers().find(p=>!p.isMe&&(p.presence.role==='host'||p.presence.role==='guest'));
 function lobby(){const o=opp();view('<h2>Competition</h2>'+(cmp.role==='host'?'<p>Share this code with your friend:</p><div class="code"></div>':'<p>Code: <b class="cd"></b></p>')+'<p id="cs"></p><div id="pf"></div><button id="st2">Start</button><button id="qt">Quit</button>',()=>{const c=$('.code')||$('.cd');c.textContent=cmp.code;if(window.__prof)__prof.box($('#pf'));$('#st2').onclick=()=>{cmp.ready=true;cmp.room.presence({ready:true,mv:''});if(cmp.active)return;lobby();check()};$('#qt').onclick=quit;
-  $('#cs').textContent=!o?'Waiting for your friend to join…':!cmp.ready?'Friend joined. Press Start.':!o.presence.ready?'Waiting for your friend to press Start…':'Starting…';$('#st2').disabled=!o||cmp.ready;$('#st2').style.opacity=$('#st2').disabled?.5:1})}
+  $('#cs').textContent=!o?'Waiting for your friend to join…'+(cmp.wifi?(cmp.nbErr?' Wi-Fi discovery is not available right now, so share the code.':' Your game is visible to players on your Wi-Fi.'):''):!cmp.ready?'Friend joined. Press Start.':!o.presence.ready?'Waiting for your friend to press Start…':'Starting…';$('#st2').disabled=!o||cmp.ready;$('#st2').style.opacity=$('#st2').disabled?.5:1})}
 function check(){const o=opp();if(cmp&&!cmp.active&&cmp.ready&&o&&o.presence.ready)begin()}
-function begin(){close();if(ff)setFF(false);if(seated)setSeated(false);mode.value='two';window.__cmpCol=cmp.col;cmp.active=true;cmp.mv='';cmp.awd=0;cmp.dawd=0;endShown=false;reset();if(cmp.col==='b')az=Math.PI;document.getElementById('b2d').classList.toggle('rv',cmp.col==='b');setTimeout(fit,60)}
+function begin(){nbClose();close();if(ff)setFF(false);if(seated)setSeated(false);mode.value='two';window.__cmpCol=cmp.col;cmp.active=true;cmp.mv='';cmp.awd=0;cmp.dawd=0;endShown=false;reset();if(cmp.col==='b')az=Math.PI;document.getElementById('b2d').classList.toggle('rv',cmp.col==='b');setTimeout(fit,60)}
 
 const chb=document.createElement('button');chb.id='chb';chb.setAttribute('aria-label','Chat');chb.innerHTML='💬<i id="chn"></i>';
 const chp=document.createElement('div');chp.id='chp';chp.innerHTML='<div class="h"><span>Chat</span><button id="chx" aria-label="Close chat">✕</button></div><div id="chl"></div><div class="qr"></div><div class="ir"><input id="chi" maxlength="140" placeholder="Type a message" autocomplete="off"><button id="chv" type="button" aria-label="Record a voice message" title="Voice message">🎤</button><button id="chs">Send</button></div><div class="ir" id="chr" style="display:none"><span class="dot"></span><span id="cht">0:00</span><button id="chc" type="button">Cancel</button><button id="chd" type="button">Send</button></div>';
@@ -1180,11 +1210,84 @@ function voiceIn(o){const p=o&&o.presence;if(!cmp||!p)return;
   if(chp.style.display!=='flex'){setU(unread+1);flashT('\uD83C\uDFA4 Voice message')}}}
 document.getElementById('chv').onclick=vStart;document.getElementById('chc').onclick=()=>vStop(false);document.getElementById('chd').onclick=()=>vStop(true);
 document.getElementById('chx').onclick=()=>{vStop(false);chp.style.display='none'};
+/* ---- live video and microphone between the two players (competition only) ---- */
+const ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]};
+let call=null;
+const vcb=document.createElement('div');vcb.id='vcb';vcb.className='idle';
+vcb.innerHTML='<button id="vcs" type="button" aria-label="Start a video call" title="Video call">\uD83D\uDCF9</button><button id="vcm" type="button" aria-label="Microphone on or off" title="Microphone">\uD83C\uDFA4</button><button id="vcc" type="button" aria-label="Camera on or off" title="Camera">\uD83D\uDCF7</button><button id="vce" type="button" aria-label="End the call" title="End call">\uD83D\uDCDE</button>';
+const vin=document.createElement('div');vin.id='vin';vin.setAttribute('role','alertdialog');vin.innerHTML='<span id="vit"></span><button id="vij" type="button">Join</button><button id="vid" type="button">Decline</button>';
+document.body.append(vcb,vin);
+const vcm=vcb.querySelector('#vcm'),vcc=vcb.querySelector('#vcc'),fName=()=>{const o=opp();return(o&&o.presence.nm)||'Your friend'};
+const cvVal=c=>(c.mic!==false?'1':'0')+(c.cam!==false?'1':'0'),stopS=x=>{if(x)x.getTracks().forEach(t=>t.stop())};
+function sgSend(type,data){if(!cmp)return;(cmp.sgq=cmp.sgq||[]).push([type,data]);sgPump()}
+function sgPump(){if(!cmp||cmp.sgf||!cmp.sgq||!cmp.sgq.length)return;const m=cmp.sgq.shift(),id=Math.random().toString(36).slice(2,8),b=btoa(m[1]||'');if(b.length>24000){flashT('The call could not be set up on this connection.');sgPump();return}
+ cmp.sgf={id};cmp.room.presence({sg:id+'|'+m[0]+'|'+b});cmp.sgf.to=setTimeout(()=>{if(cmp&&cmp.sgf&&cmp.sgf.id===id){cmp.sgf=null;cmp.room.presence({sg:''});sgPump()}},8000)}
+function sgIn(o){const p=o&&o.presence;if(!cmp||!p)return;
+ if(cmp.sgf&&p.sa===cmp.sgf.id){clearTimeout(cmp.sgf.to);cmp.sgf=null;if(cmp.sgq&&cmp.sgq.length)sgPump();else cmp.room.presence({sg:''})}
+ const sv=p.sg;if(!sv)return;const a=sv.split('|');if(a.length<3||a[0]===cmp.sgSeen)return;cmp.sgSeen=a[0];cmp.room.presence({sa:a[0]});let d='';try{d=atob(a[2])}catch(e){return}callMsg(a[1],d)}
+function ring(){try{if(navigator.vibrate)navigator.vibrate([200,100,200]);const c=pc(),t=c.currentTime;[0,.35].forEach(dl=>{const o=c.createOscillator(),g=c.createGain();o.frequency.value=720;g.gain.setValueAtTime(.0001,t+dl);g.gain.exponentialRampToValueAtTime(.18,t+dl+.02);g.gain.exponentialRampToValueAtTime(.0001,t+dl+.25);o.connect(g);g.connect(c.destination);o.start(t+dl);o.stop(t+dl+.3)})}catch(e){}}
+function mkVid(muted){const v=document.createElement('video');v.playsInline=true;v.setAttribute('playsinline','');v.autoplay=true;v.muted=!!muted;v.className=muted?'vl':'vr hid';return v}
+function prime(){const c=call;c.rs=new MediaStream();c.rv=mkVid(false);c.rv.srcObject=c.rs;document.body.appendChild(c.rv);c.rv.play().catch(()=>{});c.lv=mkVid(true)}
+async function getLocal(){const q={width:{ideal:320},height:{ideal:240},frameRate:{ideal:15}};
+ for(const c of [{audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:Object.assign({facingMode:'user'},q)},{audio:true},{video:Object.assign({facingMode:'user'},q)}]){try{return await navigator.mediaDevices.getUserMedia(c)}catch(e){}}return null}
+const gather=pc=>new Promise(ok=>{if(pc.iceGatheringState==='complete')return ok();const f=()=>{if(pc.iceGatheringState==='complete'){pc.removeEventListener('icegatheringstatechange',f);ok()}};pc.addEventListener('icegatheringstatechange',f);setTimeout(ok,3500)});
+function newPc(c){const pc=new RTCPeerConnection(ICE);
+ pc.ontrack=e=>{c.rs.addTrack(e.track);c.rv.srcObject=c.rs;c.rv.play().catch(()=>{});mount()};
+ pc.onconnectionstatechange=()=>{if(call!==c||c.pc!==pc)return;const st=pc.connectionState;
+  if(st==='connected'){clearTimeout(c.to);clearTimeout(c.dc);c.st='live';ui()}
+  else if(st==='failed')callEnd(true,'The call connection failed.');
+  else if(st==='disconnected'){clearTimeout(c.dc);c.dc=setTimeout(()=>{if(call===c&&pc.connectionState==='disconnected')callEnd(true,'The call was lost.')},6000)}};
+ return pc}
+const addLocal=(c,pc)=>{if(c.local)c.local.getTracks().forEach(t=>pc.addTrack(t,c.local))};
+function ensureRecv(pc){const k=pc.getTransceivers().map(t=>t.receiver.track.kind);['audio','video'].forEach(x=>{if(!k.includes(x))pc.addTransceiver(x,{direction:'recvonly'})})}
+function setLocal(c,local){c.local=local;if(local&&local.getVideoTracks().length){c.lv.srcObject=new MediaStream(local.getVideoTracks());c.lv.play().catch(()=>{})}}
+async function callStart(){if(call&&call.st==='ringing'&&call.offer){callJoin(false);return}if(call||!cmp)return;
+ if(!opp()){flashT('Your friend is not connected right now.');return}
+ if(!window.RTCPeerConnection||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){flashT('Video calls are not supported on this device.');return}
+ const c=call={st:'calling',mic:true,cam:true};prime();ui();
+ const local=await getLocal();if(call!==c){stopS(local);return}
+ setLocal(c,local);if(!local)flashT('No camera or microphone available. You will still see and hear your friend.');
+ const pc=c.pc=newPc(c);addLocal(c,pc);ensureRecv(pc);
+ try{await pc.setLocalDescription(await pc.createOffer());await gather(pc)}catch(e){callEnd(false,'Could not start the call.');return}
+ if(call!==c)return;sgSend('offer',pc.localDescription.sdp);cmp.room.presence({cv:cvVal(c)});
+ c.to=setTimeout(()=>{if(call===c&&c.st==='calling')callEnd(true,'No answer')},45000);ui()}
+async function callJoin(reuse){const c=call;if(!c||!c.offer)return;
+ if(!reuse)prime();c.st='connecting';ui();
+ if(!reuse){const local=await getLocal();if(call!==c){stopS(local);return}setLocal(c,local);if(!local)flashT('No camera or microphone available. You will still see and hear your friend.')}
+ const pc=c.pc=newPc(c);
+ try{await pc.setRemoteDescription({type:'offer',sdp:c.offer});addLocal(c,pc);await pc.setLocalDescription(await pc.createAnswer());await gather(pc)}catch(e){callEnd(true,'Could not join the call.');return}
+ if(call!==c)return;sgSend('answer',pc.localDescription.sdp);cmp.room.presence({cv:cvVal(c)});
+ c.to=setTimeout(()=>{if(call===c&&c.st!=='live')callEnd(true,'The call connection failed.')},30000);ui()}
+async function callMsg(type,data){
+ if(type==='offer'){
+  if(call){if(call.st==='calling'&&cmp.role==='guest'){clearTimeout(call.to);try{call.pc.close()}catch(e){}call.pc=null;call.rs=new MediaStream();call.rv.srcObject=call.rs;call.offer=data;callJoin(true)}return}
+  call={st:'ringing',offer:data,mic:true,cam:true};call.to=setTimeout(()=>{if(call&&call.st==='ringing'){call=null;ui();flashT('Missed call')}},40000);ui();ring()}
+ else if(type==='answer'){const c=call;if(c&&c.st==='calling'&&c.pc){try{await c.pc.setRemoteDescription({type:'answer',sdp:data})}catch(e){callEnd(true,'The call could not be connected.')}}}
+ else if(type==='bye'){const w=call&&call.st;callEnd(false,w==='ringing'?'Missed call':w?'Call ended':'')}}
+function callEnd(send,msg){const c=call;if(!c)return;call=null;clearTimeout(c.to);clearTimeout(c.dc);if(send&&cmp)sgSend('bye','');
+ try{c.pc&&c.pc.close()}catch(e){}stopS(c.local);if(c.rv)c.rv.remove();mount(true);ui();if(cmp)cmp.room.presence({cv:''});if(msg)flashT(msg)}
+function tile(av,v,who){if(!av)return;const on=av.dataset.live==='1';
+ if(v){if(!on||v.parentNode!==av){av.dataset.live='1';av.classList.add('live');av.textContent='';v.classList.remove('hid');av.appendChild(v);const b=document.createElement('i');b.className='vb';b.dataset.w=who;av.appendChild(b)}}
+ else if(on){av.dataset.live='';av.dataset.k='';av.classList.remove('live');av.textContent='';try{rebuild()}catch(e){}}}
+function mount(){const a1=document.querySelector('#pc1 .av'),a2=document.querySelector('#pc2 .av'),c=call,live=!!c&&c.st!=='ringing';
+ const hasR=live&&c.rs&&c.rs.getVideoTracks().length>0,hasL=live&&c.local&&c.local.getVideoTracks().length>0;
+ tile(a1,hasR?c.rv:null,'r');tile(a2,hasL?c.lv:null,'l');
+ if(live&&c.rv&&!hasR){c.rv.classList.add('hid');if(c.rv.parentNode!==document.body)document.body.appendChild(c.rv)}badges()}
+function badges(){document.querySelectorAll('.pc .av .vb').forEach(b=>{let t='';if(b.dataset.w==='l'&&call){if(call.mic===false)t+='\uD83D\uDD07';if(call.cam===false)t+='\uD83D\uDEAB'}else if(b.dataset.w==='r'){const o=opp(),cv=o&&o.presence.cv;if(cv&&cv[0]==='0')t+='\uD83D\uDD07';if(cv&&cv[1]==='0')t+='\uD83D\uDEAB'}b.textContent=t})}
+function ui(){const st=call?call.st:'idle';vcb.className=st==='idle'||st==='ringing'?'idle':st==='calling'?'calling':'live';
+ vin.style.display=st==='ringing'?'flex':'none';if(st==='ringing')document.getElementById('vit').textContent='\uD83D\uDCF9 '+fName()+' is calling\u2026';
+ const m=!call||call.mic!==false,v=!call||call.cam!==false;vcm.textContent=m?'\uD83C\uDFA4':'\uD83D\uDD07';vcm.classList.toggle('off',!m);vcc.textContent=v?'\uD83D\uDCF7':'\uD83D\uDEAB';vcc.classList.toggle('off',!v);
+ vcm.disabled=!(call&&call.local&&call.local.getAudioTracks().length);vcc.disabled=!(call&&call.local&&call.local.getVideoTracks().length);mount()}
+function callIn(o){if(!cmp)return;if(call&&o&&o.presence.q){callEnd(false);return}if(cmp.wifi&&o&&!cmp.nbX)nbClose();badges()}
+document.getElementById('vcs').onclick=callStart;document.getElementById('vce').onclick=()=>callEnd(true);document.getElementById('vij').onclick=()=>callJoin(false);document.getElementById('vid').onclick=()=>callEnd(true);
+vcm.onclick=()=>{if(!call||!call.local)return;call.mic=!(call.mic!==false);call.local.getAudioTracks().forEach(t=>t.enabled=call.mic);cmp.room.presence({cv:cvVal(call)});ui()};
+vcc.onclick=()=>{if(!call||!call.local)return;call.cam=!(call.cam!==false);call.local.getVideoTracks().forEach(t=>t.enabled=call.cam);cmp.room.presence({cv:cvVal(call)});ui()};
+window.__call=()=>call&&{st:call.st,mic:call.mic,cam:call.cam};
 function cardSync(o){if(!cmp)return;const p=o&&o.presence,k=p?(p.nm||'')+'|'+(p.ph||'').length:'';if(k!==cmp.ck){cmp.ck=k;rebuild()}}
 window.__cmpOpp=()=>{const o=opp();return o?o.presence:null};
 window.__cmpPresence=p=>{if(cmp)try{cmp.room.presence(p)}catch(e){}};
 window.__cmpLobby=()=>{if(cmp&&!cmp.active&&box.querySelector('#cs'))lobby()};
-function onPeers(){if(!cmp)return;const o=opp();chatIn(o);voiceIn(o);cardSync(o);rmGo();rmUi();
+function onPeers(){if(!cmp)return;const o=opp();chatIn(o);voiceIn(o);sgIn(o);callIn(o);cardSync(o);rmGo();rmUi();
  if(!cmp.active){if(!box.querySelector('#cs')&&box.style.display==='block'&&!box.querySelector('#rm')){}else if(box.querySelector('#cs')&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#pf')))lobby();check();return}
  if(o){lostT=0;if(o.presence.q){if(!cmp.qd){cmp.qd=1;const was=endShown;if(!was&&cmp.mv.length>=4&&!cmp.awd){cmp.awd=1;cwAward('comp')}endShown=false;over(was?'Your friend left the competition.':'Your friend quit. You win.',false)}return}const om=o.presence.mv||'';
   if(om.length>cmp.mv.length&&om.startsWith(cmp.mv)){for(let i=cmp.mv.length;i<om.length;i+=2){const f=om.charCodeAt(i)-48,t=om.charCodeAt(i+1)-48,m=legal(s).find(m=>m.f===f&&m.t===t);if(!m)break;hist.push(s);s=apply(s,m);last=m;sel=-1;targets=[];anim={m,t0:performance.now()};cmp.mv+=om.slice(i,i+2)}rebuild()}
@@ -1195,7 +1298,7 @@ function voteRm(){if(!cmp||!endShown)return;const n=(cmp.round|0)+1;if(cmp.rmv==
 function rmUi(){if(!cmp||!endShown)return;const b=$('#rm'),n=$('#rmn');if(!b||!n)return;const o=opp(),k=(cmp.round|0)+1,me=cmp.rmv===k,th=!!(o&&o.presence.rm>=k);
  n.textContent=me&&!th?'Waiting for your friend to accept the rematch…':th&&!me?'Your friend wants a rematch. Press Rematch to start.':'';b.disabled=me;b.style.opacity=me?.5:1}
 function rmGo(){if(!cmp||!endShown)return;const k=(cmp.round|0)+1,o=opp();if(cmp.rmv===k&&o&&o.presence.rm>=k){cmp.round=k;cmp.col=cmp.col==='w'?'b':'w';cmp.qd=0;begin()}}
-async function quit(){if(!cmp)return;const c=cmp;cmp=null;chatReset();window.__cmpCol=null;try{c.un&&c.un();await c.room.presence({q:1});await sleep(200);await c.room.leave()}catch(e){}
+async function quit(){if(!cmp)return;callEnd(true);nbClose();const c=cmp;cmp=null;chatReset();window.__cmpCol=null;try{c.un&&c.un();await c.room.presence({q:1});await sleep(200);await c.room.leave()}catch(e){}
  close();hideUi(false);document.getElementById('b2d').classList.remove('rv');mode.value=c.prev;reset();setTimeout(fit,60)}
 cb.onclick=()=>{bd.classList.remove('menu');menu()};qb.onclick=quit;
 const _click=click;click=i=>{if(cmp&&cmp.active&&s.turn!==cmp.col)return;_click(i)};
@@ -1415,7 +1518,7 @@ const PH=/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]{20,6000}$/;
 let ME={nm:'',ph:''};try{const m=JSON.parse(localStorage.getItem('cl_me')||'{}');if(typeof m.nm==='string')ME.nm=m.nm.replace(/[\u0000-\u001f<>]/g,'').slice(0,14);if(typeof m.ph==='string'&&PH.test(m.ph))ME.ph=m.ph}catch(e){}
 const save=()=>{try{localStorage.setItem('cl_me',JSON.stringify(ME))}catch(e){}};
 const pres=()=>({nm:ME.nm,ph:ME.ph});
-function face(card,photo,emoji){const av=card.querySelector('.av'),ok=photo&&PH.test(photo),k=ok?photo:'e:'+emoji;if(av.dataset.k===k)return;av.dataset.k=k;if(ok){av.textContent='';const im=new Image();im.alt='';im.src=photo;av.appendChild(im)}else av.textContent=emoji}
+function face(card,photo,emoji){const av=card.querySelector('.av');if(av.dataset.live==='1')return;const ok=photo&&PH.test(photo),k=ok?photo:'e:'+emoji;if(av.dataset.k===k)return;av.dataset.k=k;if(ok){av.textContent='';const im=new Image();im.alt='';im.src=photo;av.appendChild(im)}else av.textContent=emoji}
 const boxes=new Set();
 function sync(){if(window.__cmpPresence)__cmpPresence(pres());try{rebuild()}catch(e){}}
 function paint(root){const pv=root.querySelector('.pfp');if(!pv)return;pv.dataset.k='';face({querySelector:()=>pv},ME.ph,'🧑');root.querySelector('.pfr').style.display=ME.ph?'':'none'}
