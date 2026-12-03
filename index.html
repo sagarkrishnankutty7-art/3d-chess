@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Chess Luxe</title>
+<title>3D Chess</title>
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
 --b1:#eef1f5;--b2:#bcc8d6;--fg:#1a2230;--btn:#fff;--bd:#aab6c6;--hl:#2ec4a6;color-scheme:light}
@@ -176,7 +176,7 @@ video.vr.hid{position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;l
 <body>
 <canvas id="bgc"></canvas>
 <button id="dots" aria-label="Menu" aria-expanded="false" title="Menu"><svg viewBox="0 0 24 24"><circle cx="7" cy="7" r="2.6"/><circle cx="17" cy="7" r="2.6"/><circle cx="7" cy="17" r="2.6"/><circle cx="17" cy="17" r="2.6"/></svg></button>
-<h1>Chess Luxe</h1>
+<h1>3D Chess</h1>
 <div id="st"></div>
 <div id="coach"></div>
 <div id="stage"></div>
@@ -1284,7 +1284,7 @@ function voiceIn(o){const p=o&&o.presence;if(!cmp||!p)return;
 document.getElementById('chv').onclick=vStart;document.getElementById('chc').onclick=()=>vStop(false);document.getElementById('chd').onclick=()=>vStop(true);
 document.getElementById('chx').onclick=()=>{vStop(false);chp.style.display='none'};
 /* ---- live video and microphone between the two players (competition only) ---- */
-const ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]};
+const ICE={iceCandidatePoolSize:4,iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'},{urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}]};
 let call=null;
 const vcb=document.createElement('div');vcb.id='vcb';vcb.className='idle';
 vcb.innerHTML='<button id="vcs" type="button" aria-label="Start a video call" title="Video call">\uD83D\uDCF9</button><button id="vcm" type="button" aria-label="Microphone on or off" title="Microphone">\uD83C\uDFA4</button><button id="vcc" type="button" aria-label="Camera on or off" title="Camera">\uD83D\uDCF7</button><button id="vce" type="button" aria-label="End the call" title="End call">\uD83D\uDCDE</button>';
@@ -1303,13 +1303,23 @@ function mkVid(muted){const v=document.createElement('video');v.playsInline=true
 function prime(){const c=call;c.rs=new MediaStream();c.rv=mkVid(false);c.rv.srcObject=c.rs;document.body.appendChild(c.rv);c.rv.play().catch(()=>{});c.lv=mkVid(true)}
 async function getLocal(){const q={width:{ideal:640},height:{ideal:480},frameRate:{ideal:24,max:30}};
  for(const c of [{audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:Object.assign({facingMode:'user'},q)},{audio:true},{video:Object.assign({facingMode:'user'},q)}]){try{return await navigator.mediaDevices.getUserMedia(c)}catch(e){}}return null}
-const gather=pc=>new Promise(ok=>{if(pc.iceGatheringState==='complete')return ok();const f=()=>{if(pc.iceGatheringState==='complete'){pc.removeEventListener('icegatheringstatechange',f);ok()}};pc.addEventListener('icegatheringstatechange',f);setTimeout(ok,3500)});
+const gather=pc=>new Promise(ok=>{if(pc.iceGatheringState==='complete')return ok();let done=false,t1=0;
+ const fin=()=>{if(done)return;done=true;clearTimeout(t1);clearTimeout(t2);pc.removeEventListener('icegatheringstatechange',f);pc.removeEventListener('icecandidate',g);ok()};
+ const f=()=>{if(pc.iceGatheringState==='complete')fin()};
+ const g=e=>{const c=e.candidate;if(!c){fin();return}const m=/ typ (srflx|relay)/.exec(c.candidate||'');if(m){clearTimeout(t1);t1=setTimeout(fin,m[1]==='relay'?150:700)}};
+ pc.addEventListener('icegatheringstatechange',f);pc.addEventListener('icecandidate',g);const t2=setTimeout(fin,2500)});
+const pcOk=pc=>pc.connectionState==='connected'||pc.iceConnectionState==='connected'||pc.iceConnectionState==='completed';
+async function iceRestart(c,pc){if(call!==c||c.pc!==pc||pcOk(pc)||!c.init||(c.rn|0)>=6)return;c.rn=(c.rn|0)+1;
+ try{if(pc.restartIce)pc.restartIce();await pc.setLocalDescription(await pc.createOffer({iceRestart:true}));await gather(pc);if(call===c&&c.pc===pc&&!pcOk(pc))sgSend('roffer',pc.localDescription.sdp)}catch(e){}
+ if(call===c&&c.pc===pc&&!pcOk(pc)){clearTimeout(c.rt);c.rt=setTimeout(()=>iceRestart(c,pc),7000)}}
 function newPc(c){const pc=new RTCPeerConnection(ICE);
  pc.ontrack=e=>{c.rs.addTrack(e.track);c.rv.srcObject=c.rs;c.rv.play().catch(()=>{});mount()};
- pc.onconnectionstatechange=()=>{if(call!==c||c.pc!==pc)return;const st=pc.connectionState;
-  if(st==='connected'){clearTimeout(c.to);clearTimeout(c.dc);c.st='live';ui()}
-  else if(st==='failed')callEnd(true,'The call connection failed.');
-  else if(st==='disconnected'){clearTimeout(c.dc);c.dc=setTimeout(()=>{if(call===c&&pc.connectionState==='disconnected')callEnd(true,'The call was lost.')},6000)}};
+ const good=()=>{if(call!==c||c.pc!==pc)return;clearTimeout(c.to);clearTimeout(c.dc);clearTimeout(c.rt);c.dc=0;c.rn=0;if(c.st!=='live'){c.st='live';ui()}};
+ const bad=failed=>{if(call!==c||c.pc!==pc||c.st!=='live'&&c.st!=='connecting'&&c.st!=='calling'||c.dc)return;
+  c.dc=setTimeout(()=>{c.dc=0;if(call===c&&c.pc===pc&&!pcOk(pc))callEnd(true,'The call was lost.')},35000);
+  clearTimeout(c.rt);c.rt=setTimeout(()=>iceRestart(c,pc),failed?0:2500)};
+ pc.onconnectionstatechange=()=>{const st=pc.connectionState;if(st==='connected')good();else if(st==='disconnected'||st==='failed')bad(st==='failed')};
+ pc.oniceconnectionstatechange=()=>{const st=pc.iceConnectionState;if(st==='connected'||st==='completed')good();else if(st==='disconnected'||st==='failed')bad(st==='failed')};
  return pc}
 const addLocal=(c,pc)=>{if(c.local)c.local.getTracks().forEach(t=>{const sn=pc.addTrack(t,c.local);if(t.kind==='video'){try{t.contentHint='motion'}catch(e){}try{const pr=sn.getParameters();if(!pr.encodings||!pr.encodings.length)pr.encodings=[{}];pr.encodings[0].maxBitrate=1200000;sn.setParameters(pr).catch(()=>{})}catch(e){}}})};
 function ensureRecv(pc){const k=pc.getTransceivers().map(t=>t.receiver.track.kind);['audio','video'].forEach(x=>{if(!k.includes(x))pc.addTransceiver(x,{direction:'recvonly'})})}
@@ -1317,7 +1327,7 @@ function setLocal(c,local){c.local=local;if(local&&local.getVideoTracks().length
 async function callStart(){if(call&&call.st==='ringing'&&call.offer){callJoin(false);return}if(call||!cmp)return;
  if(!opp()){flashT('Your friend is not connected right now.');return}
  if(!window.RTCPeerConnection||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){flashT('Video calls are not supported on this device.');return}
- const c=call={st:'calling',mic:true,cam:true};prime();ui();
+ const c=call={st:'calling',mic:true,cam:true,init:true};prime();ui();
  const local=await getLocal();if(call!==c){stopS(local);return}
  setLocal(c,local);if(!local)flashT('No camera or microphone available. You will still see and hear your friend.');
  const pc=c.pc=newPc(c);addLocal(c,pc);ensureRecv(pc);
@@ -1333,9 +1343,11 @@ async function callJoin(reuse){const c=call;if(!c||!c.offer)return;
  c.to=setTimeout(()=>{if(call===c&&c.st!=='live')callEnd(true,'The call connection failed.')},30000);ui()}
 async function callMsg(type,data){
  if(type==='offer'){
-  if(call){if(call.st==='calling'&&cmp.role==='guest'){clearTimeout(call.to);try{call.pc.close()}catch(e){}call.pc=null;call.rs=new MediaStream();call.rv.srcObject=call.rs;call.offer=data;callJoin(true)}return}
+  if(call){if(call.st==='calling'&&cmp.role==='guest'){clearTimeout(call.to);try{call.pc.close()}catch(e){}call.pc=null;call.rs=new MediaStream();call.rv.srcObject=call.rs;call.offer=data;call.init=false;callJoin(true)}return}
   call={st:'ringing',offer:data,mic:true,cam:true};call.to=setTimeout(()=>{if(call&&call.st==='ringing'){call=null;ui();flashT('Missed call')}},40000);ui();ring()}
  else if(type==='answer'){const c=call;if(c&&c.st==='calling'&&c.pc){try{await c.pc.setRemoteDescription({type:'answer',sdp:data})}catch(e){callEnd(true,'The call could not be connected.')}}}
+ else if(type==='roffer'){const c=call;if(c&&c.pc&&c.st!=='ringing'){try{await c.pc.setRemoteDescription({type:'offer',sdp:data});await c.pc.setLocalDescription(await c.pc.createAnswer());await gather(c.pc);if(call===c)sgSend('ranswer',c.pc.localDescription.sdp)}catch(e){}}}
+ else if(type==='ranswer'){const c=call;if(c&&c.pc){try{await c.pc.setRemoteDescription({type:'answer',sdp:data})}catch(e){}}}
  else if(type==='bye'){const w=call&&call.st;callEnd(false,w==='ringing'?'Missed call':w?'Call ended':'')}}
 function callEnd(send,msg){const c=call;if(!c)return;call=null;clearTimeout(c.to);clearTimeout(c.dc);if(send&&cmp)sgSend('bye','');
  try{c.pc&&c.pc.close()}catch(e){}stopS(c.local);if(c.rv)c.rv.remove();mount(true);ui();if(cmp)cmp.room.presence({cv:''});if(msg)flashT(msg)}
@@ -1636,6 +1648,35 @@ function apply(){const c=CL[idx][1];if(window.setPieceGlow)window.setPieceGlow(o
  bt.classList.toggle('off',!on);bt.style.borderColor=on?hex(c):'';bt.style.boxShadow=on?'0 0 12px '+hex(c):'';
  [...pn.querySelectorAll('.sw')].forEach((b,i)=>b.classList.toggle('sel',on&&i===idx))}
 apply();
+})();
+</script>
+<style>#qgd{display:none;position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.65);align-items:center;justify-content:center;padding:20px;font-family:system-ui,sans-serif}#qgd.on{display:flex}#qgd .bx{max-width:340px;width:100%;background:#12192a;border:1px solid #4a5a78;border-radius:16px;padding:22px 20px;color:#f2f5fb;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.6)}#qgd h3{margin:0 0 8px;font-size:1.2rem}#qgd p{margin:0 0 18px;font-size:.95rem;opacity:.85;line-height:1.4}#qgd .rw{display:flex;gap:10px}#qgd button{flex:1;padding:13px 10px;border-radius:12px;font-size:1rem;font-weight:700;cursor:pointer;border:1px solid #4a5a78}#qgd .st{background:#1f7a3f;border-color:#3ddc84;color:#fff}#qgd .ex{background:#7a1f1f;border-color:#d44;color:#fff}</style>
+<script>(function(){
+const bd=document.body,q=document.getElementById('cqb');if(!q)return;
+const dlg=document.createElement('div');dlg.id='qgd';dlg.setAttribute('role','alertdialog');dlg.setAttribute('aria-modal','true');
+dlg.innerHTML='<div class="bx"><h3>Exit the competition?</h3><p>If you exit now, the game will end and your friend will win.</p><div class="rw"><button type="button" class="st">Stay in game</button><button type="button" class="ex">Exit</button></div></div>';
+bd.appendChild(dlg);
+const stay=dlg.querySelector('.st'),exit=dlg.querySelector('.ex');
+const inCmp=()=>bd.classList.contains('cmpOn');
+const over=()=>!!document.querySelector('#cmp #ex');
+let pushed=false,skip=false;
+function ask(){dlg.classList.add('on');try{stay.focus()}catch(e){}}
+function hide(){dlg.classList.remove('on')}
+stay.onclick=hide;
+exit.onclick=()=>{hide();if(q.onclick)q.onclick()};
+dlg.addEventListener('click',e=>{if(e.target===dlg)hide()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&dlg.classList.contains('on'))hide()});
+/* Quit button: ask first (not needed once the game is already over) */
+document.addEventListener('click',e=>{const t=e.target;if(t&&t.closest&&t.closest('#cqb')&&inCmp()&&!over()){e.stopImmediatePropagation();e.preventDefault();ask()}},true);
+/* Phone / browser Back button: stay on the page and ask */
+function arm(){if(!pushed){try{history.pushState({cmpGuard:1},'')}catch(e){}pushed=true}}
+function disarm(){if(pushed){pushed=false;skip=true;try{history.back()}catch(e){skip=false}setTimeout(()=>{skip=false},600)}}
+addEventListener('popstate',()=>{if(skip){skip=false;return}
+ if(inCmp()&&pushed){try{history.pushState({cmpGuard:1},'')}catch(e){}if(!over())ask()}else pushed=false});
+/* Refresh / closing the tab during a competition */
+addEventListener('beforeunload',e=>{if(inCmp()&&!over()){e.preventDefault();e.returnValue=''}});
+let was=inCmp();if(was)arm();
+new MutationObserver(()=>{const n=inCmp();if(n===was)return;was=n;if(n)arm();else{hide();disarm()}}).observe(bd,{attributes:true,attributeFilter:['class']});
 })();
 </script>
 </body>
