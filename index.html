@@ -911,10 +911,12 @@ function note(f,t,dur,type,v,a){const o=ac.createOscillator(),g=ac.createGain();
 function bar(t){const c=PR[bi++%4];c.forEach(m=>note(N(m-12),t,BAR+1.2,'triangle',.05,.9));note(N(c[0]-24),t,BAR+.6,'sine',.09,.2);
  const sq=[0,1,2,1,2,1,0,2];sq.forEach((k,i)=>note(N(c[k]+12),t+i*BAR/8,1.3,'sine',.06,.015))}
 function tick(){while(nx<ac.currentTime+1.6){bar(nx);nx+=BAR}}
-function play(){if(!ac)mkAc();ac.resume();if(!tm){nx=ac.currentTime+.1;tick();tm=setInterval(tick,400)}mg.gain.cancelScheduledValues(ac.currentTime);mg.gain.linearRampToValueAtTime(.8,ac.currentTime+1.5)}
-function stop(){if(!ac)return;mg.gain.cancelScheduledValues(ac.currentTime);mg.gain.linearRampToValueAtTime(0,ac.currentTime+.6);setTimeout(()=>{if(!want&&tm){clearInterval(tm);tm=null;ac.suspend()}},900)}
-const bm=$('bMu');function ui(){bm.textContent=want?'🎵':'🔇';bm.classList.toggle('off',!want);bm.title='Background music: '+(want?'on':'off')}
-bm.onclick=()=>{want=!want;try{localStorage.setItem('cl_mu',want?'1':'0')}catch(e){}ui();want?play():stop()};ui();
+function silenceG(){if(!ac)return;mg.gain.cancelScheduledValues(ac.currentTime);mg.gain.linearRampToValueAtTime(0,ac.currentTime+.4)}
+function play(){const X=window.__mx;if(X&&X.on()){silenceG();X.play();return}if(X)X.pause();if(!ac)mkAc();ac.resume();if(!tm){nx=ac.currentTime+.1;tick();tm=setInterval(tick,400)}mg.gain.cancelScheduledValues(ac.currentTime);mg.gain.linearRampToValueAtTime(.8,ac.currentTime+1.5)}
+function stop(){if(window.__mx)window.__mx.pause();if(!ac)return;mg.gain.cancelScheduledValues(ac.currentTime);mg.gain.linearRampToValueAtTime(0,ac.currentTime+.6);setTimeout(()=>{if(!want&&tm){clearInterval(tm);tm=null;ac.suspend()}},900)}
+const bm=$('bMu');function ui(){bm.textContent=want?'🎵':'🔇';bm.classList.toggle('off',!want);bm.title='Background music: '+(want?'on':'off');if(window.__mxSync)window.__mxSync()}
+window.__bgmSet=v=>{want=!!v;try{localStorage.setItem('cl_mu',want?'1':'0')}catch(e){}ui();want?play():stop()};window.__bgmWant=()=>want;
+bm.onclick=()=>{if(window.__mxPanel)window.__mxPanel();else window.__bgmSet(!want)};ui();
 const first=()=>{removeEventListener('pointerdown',first);if(want)play()};addEventListener('pointerdown',first);
 rebuild();
 })();
@@ -1677,6 +1679,67 @@ addEventListener('popstate',()=>{if(skip){skip=false;return}
 addEventListener('beforeunload',e=>{if(inCmp()&&!over()){e.preventDefault();e.returnValue=''}});
 let was=inCmp();if(was)arm();
 new MutationObserver(()=>{const n=inCmp();if(n===was)return;was=n;if(n)arm();else{hide();disarm()}}).observe(bd,{attributes:true,attributeFilter:['class']});
+})();
+</script>
+<style>#mxp{position:fixed;top:calc(env(safe-area-inset-top,0px) + 64px);right:10px;width:min(330px,calc(100vw - 20px));box-sizing:border-box;z-index:31;background:rgba(10,16,28,.96);border:1px solid #4a5a78;border-radius:14px;padding:12px;color:#f2f5fb;font:600 .88rem system-ui,sans-serif;display:flex;flex-direction:column;gap:9px;max-height:calc(100vh - 80px);overflow:auto;transition:transform .2s}#mxp.cl{transform:translateX(130vw);pointer-events:none}#mxp .r{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#mxp .sp{flex:1}#mxp input[type=text]{width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid #4a5a78;background:#0b1220;color:#fff;font-size:.9rem}#mxp button,#mxp .fb{padding:9px 11px;border-radius:10px;border:1px solid #4a5a78;background:#1c2740;color:#fff;font:700 .82rem system-ui,sans-serif;cursor:pointer;white-space:nowrap}#mxp .gr{background:#1f7a3f;border-color:#3ddc84}#mxp input[type=range]{flex:1}#mxs{font-weight:500;font-size:.8rem;opacity:.85;line-height:1.35}#mxs:empty{display:none}#mxw:empty{display:none}#mxw iframe{width:100%;border:0;border-radius:10px;display:block}</style>
+<script>(function(){
+const $=id=>document.getElementById(id);
+const P=document.createElement('div');P.id='mxp';P.className='cl';
+P.innerHTML='<div class="r"><b class="sp">🎵 Music</b><button type="button" id="mxon"></button><button type="button" id="mxx" aria-label="Close">✕</button></div>'
++'<input type="text" id="mxu" placeholder="Paste YouTube / Spotify / MP3 link" autocomplete="off" autocapitalize="off" spellcheck="false">'
++'<div class="r"><button type="button" id="mxgo" class="gr">▶ Play link</button><label class="fb">📁 My file<input type="file" id="mxf" accept="audio/*" hidden></label><button type="button" id="mxdef">Built-in</button></div>'
++'<div class="r"><span>Volume</span><input type="range" id="mxv" min="0" max="100"></div><div id="mxs"></div><div id="mxw"></div>';
+document.body.appendChild(P);
+let cur=null,yt=null,sp=null,spApi=null,au=null,fileUrl=null,vol=60;
+try{const v=localStorage.getItem('cl_mu_vol');if(v!==null&&+v>=0&&+v<=100)vol=+v}catch(e){}
+$('mxv').value=vol;
+const msg=t=>{$('mxs').textContent=t||''},wantOn=()=>!(window.__bgmWant&&!window.__bgmWant());
+const load=(src,id)=>new Promise((ok,no)=>{if($(id))return ok();const s=document.createElement('script');s.id=id;s.src=src;s.onload=ok;s.onerror=()=>no(new Error('load'));document.head.appendChild(s)});
+const ytReady=()=>new Promise((ok,no)=>{if(window.YT&&YT.Player)return ok();const pv=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=()=>{if(pv)pv();ok()};load('https://www.youtube.com/iframe_api','ytapi').catch(no)});
+const spReady=()=>new Promise((ok,no)=>{if(spApi)return ok(spApi);window.onSpotifyIframeApiReady=a=>{spApi=a;ok(a)};load('https://open.spotify.com/embed/iframe-api/v1','spapi').catch(no)});
+function parse(u){u=(u||'').trim();if(!u)return null;let m;
+ if(m=/^spotify:(track|album|playlist|episode|show|artist):([A-Za-z0-9]+)/.exec(u))return{t:'sp',k:m[1],id:m[2],raw:u};
+ if(m=/open\.spotify\.com\/(?:intl-[a-z]+\/)?(?:embed\/)?(track|album|playlist|episode|show|artist)\/([A-Za-z0-9]+)/.exec(u))return{t:'sp',k:m[1],id:m[2],raw:u};
+ try{const x=new URL(/^https?:\/\//i.test(u)?u:'https://'+u),h=x.hostname.replace(/^(www|m|music)\./,'');
+  if(h==='youtu.be'){const v=x.pathname.split('/')[1];if(v)return{t:'yt',v,raw:u}}
+  if(h==='youtube.com'||h==='youtube-nocookie.com'){let v=x.searchParams.get('v');const l=x.searchParams.get('list'),pm=/^\/(shorts|embed|live|v)\/([\w-]{6,})/.exec(x.pathname);if(!v&&pm)v=pm[2];
+   if(v)return{t:'yt',v,raw:u};if(l)return{t:'yt',list:l,raw:u}}
+  if(/\.(mp3|m4a|aac|ogg|oga|wav|flac|opus|weba)$/i.test(x.pathname))return{t:'au',url:x.href,raw:u};
+ }catch(e){}
+ return null}
+function teardown(){try{if(yt&&yt.destroy)yt.destroy()}catch(e){}yt=null;try{if(sp&&sp.destroy)sp.destroy()}catch(e){}sp=null;if(au){au.pause();au.removeAttribute('src');au.load();au=null}if(fileUrl){URL.revokeObjectURL(fileUrl);fileUrl=null}$('mxw').innerHTML=''}
+async function start(src,save,force){teardown();cur=src;msg('Loading…');
+ if(save){try{localStorage.setItem('cl_mu_src',JSON.stringify(src))}catch(e){}}
+ if((force||wantOn())&&window.__bgmSet)window.__bgmSet(true);
+ try{
+  if(src.t==='yt'){await ytReady();if(cur!==src)return;const d=document.createElement('div');$('mxw').appendChild(d);
+   const pv={autoplay:1,playsinline:1,loop:1,rel:0};if(src.v)pv.playlist=src.v;else{pv.listType='playlist';pv.list=src.list}
+   yt=new YT.Player(d,{width:'100%',height:'170',videoId:src.v||undefined,playerVars:pv,events:{
+    onReady:e=>{e.target.setVolume(vol);if(wantOn())e.target.playVideo();msg('YouTube music is on. Some videos block playing inside other apps — if so, try another link.')},
+    onStateChange:e=>{if(e.data===0&&src.v){e.target.seekTo(0);e.target.playVideo()}},
+    onError:()=>msg('YouTube would not play this one here (embedding is blocked or the link is wrong). Please try another link.')}})}
+  else if(src.t==='sp'){const a=await spReady();if(cur!==src)return;const d=document.createElement('div');$('mxw').appendChild(d);
+   a.createController(d,{uri:'spotify:'+src.k+':'+src.id,width:'100%',height:152},c=>{if(cur!==src){try{c.destroy()}catch(e){}return}sp=c;c.addListener('ready',()=>{if(wantOn())c.play()})});
+   msg('Spotify plays 30-second previews unless you are logged in to Spotify in this browser (Premium for full songs). If it does not start, press play on the Spotify box.')}
+  else{au=new Audio();au.loop=true;au.preload='auto';au.volume=vol/100;au.onerror=()=>msg("Couldn't play this audio. Use a direct .mp3 link, or pick a file from your device.");
+   au.src=src.t==='file'?(fileUrl=URL.createObjectURL(src.f)):src.url;
+   if(wantOn())au.play().then(()=>msg('Playing: '+(src.name||'your audio'))).catch(()=>msg('Press ▶ Play link to start the music.'));else msg('')}
+ }catch(e){msg('Could not load the music player. Check your internet connection and try again.')}}
+window.__mx={on:()=>!!cur,
+ play(){if(!cur)return;if(cur.t==='yt'){if(yt&&yt.playVideo)yt.playVideo()}else if(cur.t==='sp'){if(sp&&sp.play)sp.play()}else if(au)au.play().catch(()=>{})},
+ pause(){if(!cur)return;if(cur.t==='yt'){if(yt&&yt.pauseVideo)yt.pauseVideo()}else if(cur.t==='sp'){if(sp&&sp.pause)sp.pause()}else if(au)au.pause()}};
+window.__mxSync=()=>{const w=window.__bgmWant?window.__bgmWant():true,b=$('mxon');b.textContent=w?'Music: ON':'Music: OFF';b.classList.toggle('gr',w)};
+window.__mxPanel=()=>{P.classList.toggle('cl');window.__mxSync()};
+$('mxx').onclick=()=>P.classList.add('cl');
+$('mxon').onclick=()=>{if(window.__bgmSet)window.__bgmSet(!window.__bgmWant())};
+const go=()=>{const src=parse($('mxu').value);if(!src){msg('That link is not recognised. Paste a YouTube or Spotify link, or a direct .mp3 link.');return}start(src,true,true)};
+$('mxgo').onclick=go;$('mxu').addEventListener('keydown',e=>{if(e.key==='Enter')go()});
+$('mxf').onchange=e=>{const f=e.target.files&&e.target.files[0];if(!f)return;$('mxu').value='';start({t:'file',f:f,name:f.name},false,true);e.target.value=''};
+$('mxdef').onclick=()=>{teardown();cur=null;try{localStorage.removeItem('cl_mu_src')}catch(e){}$('mxu').value='';msg('Using the built-in music.');if(window.__bgmSet)window.__bgmSet(true)};
+$('mxv').oninput=()=>{vol=+$('mxv').value;try{localStorage.setItem('cl_mu_vol',vol)}catch(e){}if(yt&&yt.setVolume)yt.setVolume(vol);if(au)au.volume=vol/100};
+/* restore the saved link; browsers only allow sound after a first tap, so start then */
+try{const sv=JSON.parse(localStorage.getItem('cl_mu_src')||'null');if(sv&&sv.t){$('mxu').value=sv.raw||sv.url||'';addEventListener('pointerdown',()=>start(sv,false,false),{once:true})}}catch(e){}
+window.__mxSync();
 })();
 </script>
 </body>
