@@ -1707,7 +1707,7 @@ P.innerHTML='<div class="r"><b class="sp">🎵 Music</b><button type="button" id
 +'<div class="r"><label class="fb">📁 My file<input type="file" id="mxf" accept="audio/*" hidden></label><button type="button" id="mxdef">Built-in</button></div><div id="mxq"></div>'
 +'<div class="r"><span>Volume</span><input type="range" id="mxv" min="0" max="100"></div><div id="mxs"></div><div id="mxw"></div>';
 document.body.appendChild(P);
-let q=[],qi=-1,fails=0,spT=0,cur=null,yt=null,sp=null,sc=null,frm=null,frUrl='',spApi=null,au=null,fileUrl=null,vol=60;
+let q=[],qi=-1,fails=0,spT=0,spLast=0,lastEnd=0,cur=null,yt=null,sp=null,sc=null,frm=null,frUrl='',spApi=null,au=null,fileUrl=null,vol=60;
 try{const v=localStorage.getItem('cl_mu_vol');if(v!==null&&+v>=0&&+v<=100)vol=+v}catch(e){}
 $('mxv').value=vol;
 const msg=t=>{$('mxs').textContent=t||''},wantOn=()=>!(window.__bgmWant&&!window.__bgmWant());
@@ -1719,9 +1719,9 @@ function parse(u){u=(u||'').trim();if(!u)return null;let m;
  if(m=/^spotify:(track|album|playlist|episode|show|artist):([A-Za-z0-9]+)/.exec(u))return{t:'sp',k:m[1],id:m[2],raw:u};
  if(m=/open\.spotify\.com\/(?:intl-[a-z]+\/)?(?:embed\/)?(track|album|playlist|episode|show|artist)\/([A-Za-z0-9]+)/.exec(u))return{t:'sp',k:m[1],id:m[2],raw:u};
  try{const x=new URL(/^https?:\/\//i.test(u)?u:'https://'+u),h=x.hostname.replace(/^(www|m|music)\./,'');if(h.indexOf('.')<0)return null;
-  if(h==='youtu.be'){const v=x.pathname.split('/')[1];if(v)return{t:'yt',v,raw:u}}
+  if(h==='youtu.be'){const v=x.pathname.split('/')[1],l=x.searchParams.get('list');if(v)return(l&&!/^RD/i.test(l))?{t:'yt',v,list:l,raw:u}:{t:'yt',v,raw:u}}
   if(h==='youtube.com'||h==='youtube-nocookie.com'){let v=x.searchParams.get('v');const l=x.searchParams.get('list'),pm=/^\/(shorts|embed|live|v)\/([\w-]{6,})/.exec(x.pathname);if(!v&&pm)v=pm[2];
-   if(v)return{t:'yt',v,raw:u};if(l)return{t:'yt',list:l,raw:u}}
+   if(v)return(l&&!/^RD/i.test(l))?{t:'yt',v,list:l,raw:u}:{t:'yt',v,raw:u};if(l)return{t:'yt',list:l,raw:u}}
   const pn=x.pathname;let mm;
   if(h==='soundcloud.com'||h==='on.soundcloud.com')return{t:'sc',url:x.href,raw:u};
   if(/(^|\.)music\.apple\.com$/.test(x.hostname)){const song=/[?&]i=\d+/.test(x.search)||/\/song\//.test(pn);return{t:'fr',url:'https://embed.music.apple.com'+pn+x.search,h:song?175:450,raw:u}}
@@ -1745,19 +1745,22 @@ async function start(src,save,force){
  try{
   if(src.t==='yt'){
    const YM='YouTube music is on. Some videos block playing inside other apps. If so, try another link.';
-   if(same&&yt&&yt.loadVideoById){const w=wantOn();if(src.v){if(w)yt.loadVideoById(src.v);else yt.cueVideoById(src.v)}else{const o={list:src.list,listType:'playlist'};if(w)yt.loadPlaylist(o);else yt.cuePlaylist(o)}yt.setVolume(vol);msg(YM);return}
+   if(same&&yt&&yt.loadVideoById){const w=wantOn();src._ix=0;if(!src.list){if(w)yt.loadVideoById(src.v);else yt.cueVideoById(src.v)}else{const o={list:src.list,listType:'playlist'};if(w)yt.loadPlaylist(o);else yt.cuePlaylist(o)}yt.setVolume(vol);msg(YM);return}
    teardown();await ytReady();if(cur!==src)return;const d=document.createElement('div');$('mxw').appendChild(d);
-   const pv={autoplay:1,playsinline:1,rel:0};if(!src.v){pv.listType='playlist';pv.list=src.list}
-   yt=new YT.Player(d,{width:'100%',height:'170',videoId:src.v||undefined,playerVars:pv,events:{
+   const pv={autoplay:1,playsinline:1,rel:0};src._ix=0;if(src.list){pv.listType='playlist';pv.list=src.list}
+   yt=new YT.Player(d,{width:'100%',height:'170',videoId:src.list?undefined:src.v,playerVars:pv,events:{
     onReady:e=>{if(!cur||cur.t!=='yt')return;e.target.setVolume(vol);if(wantOn())e.target.playVideo();msg(YM)},
-    onStateChange:e=>{if(!cur||cur.t!=='yt')return;if(e.data===1)fails=0;if(e.data===0)ended()},
+    onStateChange:e=>{if(!cur||cur.t!=='yt')return;if(e.data===1){fails=0;if(cur.list&&cur.v&&!cur._ix){cur._ix=1;try{const pl=yt.getPlaylist(),k=pl?pl.indexOf(cur.v):-1;if(k>0)yt.playVideoAt(k)}catch(x){}}}if(e.data===0)ended()},
     onError:()=>{if(!cur||cur.t!=='yt')return;msg('YouTube would not play this one here (embedding is blocked or the link is wrong).'+(q.length>1?' Skipping to the next song…':' Please try another link.'));skipErr()}}})}
   else if(src.t==='sp'){
    const uri='spotify:'+src.k+':'+src.id,SM='Spotify plays 30-second previews unless you are logged in to Spotify in this browser (Premium for full songs). If it does not start, press play on the Spotify box.';
    if(same&&sp&&sp.loadUri){sp.loadUri(uri);if(wantOn())setTimeout(()=>{try{sp.play()}catch(e){}},700);msg(SM);return}
    teardown();const a=await spReady();if(cur!==src)return;const d=document.createElement('div');$('mxw').appendChild(d);
    a.createController(d,{uri:uri,width:'100%',height:152},c=>{if(cur!==src){try{c.destroy()}catch(e){}return}sp=c;c.addListener('ready',()=>{if(wantOn())c.play()});
-    c.addListener('playback_update',e=>{if(!cur||cur.t!=='sp')return;const d=(e&&e.data)||{};clearTimeout(spT);if(d.isPaused&&d.duration>0&&d.position>=d.duration-800){spT=setTimeout(()=>{if(cur&&cur.t==='sp')ended()},1500)}else if(!d.isPaused)fails=0})});
+    c.addListener('playback_update',e=>{if(!cur||cur.t!=='sp')return;const d=(e&&e.data)||{},dur=+d.duration||0,pos=+d.position||0,fin=()=>{if(cur&&cur.t==='sp')ended()};clearTimeout(spT);
+     if(!d.isPaused&&dur>0){fails=0;spT=setTimeout(fin,Math.max(0,dur-pos)+1800)}
+     else if(d.isPaused&&dur>0&&(pos>=dur-1000||(pos===0&&spLast>dur-4000)))spT=setTimeout(fin,700);
+     spLast=pos})});
    msg(SM)}
   else if(src.t==='sc'){
    const CM='SoundCloud music is on. If it does not start, press play on the SoundCloud box.';
@@ -1768,7 +1771,7 @@ async function start(src,save,force){
    sc.bind(SC.Widget.Events.FINISH,()=>{if(!cur||cur.t!=='sc')return;sc.getSounds(l=>sc.getCurrentSoundIndex(i=>{if(i>=l.length-1)ended()}))});
    msg(CM)}
   else if(src.t==='fr'){teardown();const f=document.createElement('iframe');f.allow='autoplay; encrypted-media; clipboard-write; fullscreen';f.height=String(src.h||175);if(wantOn())f.src=src.url;frm=f;frUrl=src.url;$('mxw').appendChild(f);
-   msg('Playing in the music service player. Many services play only a 30-second preview unless you are logged in. Press play in the box if it does not start.')}
+   msg('Playing in the music service player. Many services play only a 30-second preview unless you are logged in. Press play in the box if it does not start.'+(q.length>1?' This service cannot tell the game when a song ends, so press ⏭ for the next song.':''))}
   else{
    if(same&&au){if(fileUrl){URL.revokeObjectURL(fileUrl);fileUrl=null}}
    else{teardown();au=new Audio();au.preload='auto';
@@ -1782,17 +1785,17 @@ async function start(src,save,force){
 function label(x){if(x.title)return x.title;if(x.t==='yt')return x.v?'YouTube video':'YouTube playlist';if(x.t==='sp')return 'Spotify '+x.k;if(x.t==='sc')return 'SoundCloud';if(x.t==='file')return x.name||'My file';if(x.t==='fr'){try{return new URL(x.url).hostname.replace(/^(www|embed|widget)\./,'')}catch(e){return 'Music'}}return(x.url||'').split('/').pop().split('?')[0]||'Audio link'}
 function saveQ(){try{const items=q.filter(x=>x.t!=='file').map(x=>{const o=Object.assign({},x);return o});let i=-1;if(qi>=0&&q[qi]&&q[qi].t!=='file')i=q.slice(0,qi).filter(x=>x.t!=='file').length;if(items.length)localStorage.setItem('cl_mu_q',JSON.stringify({items,i}));else localStorage.removeItem('cl_mu_q');localStorage.removeItem('cl_mu_src')}catch(e){}}
 function renderQ(){const box=$('mxq');box.innerHTML='';if(au)au.loop=q.length<=1;if(!q.length)return;
- const hd=document.createElement('div');hd.className='r';const b=document.createElement('b');b.className='sp';b.textContent='Queue ('+q.length+')';hd.appendChild(b);
+ const hd=document.createElement('div');hd.className='r';const b=document.createElement('b');b.className='sp';b.textContent='Queue ('+q.length+') · '+((cur&&cur.t==='fr')?'press ⏭ for next':'next song starts by itself');hd.appendChild(b);
  const mk=(t,ti,fn)=>{const x=document.createElement('button');x.type='button';x.textContent=t;x.title=ti;x.setAttribute('aria-label',ti);x.onclick=fn;hd.appendChild(x)};
  mk('⏮','Previous song',()=>advance(-1));mk('⏭','Next song',()=>advance(1));mk('Clear','Clear queue',clearQ);box.appendChild(hd);
  const ls=document.createElement('div');ls.className='ls';
- q.forEach((x,i)=>{const r=document.createElement('div');r.className='li'+(i===qi?' cur':'');const n=document.createElement('span');n.className='n';n.textContent=i===qi?'▶':String(i+1);const t=document.createElement('span');t.className='t';t.textContent=label(x);
+ q.forEach((x,i)=>{const r=document.createElement('div');r.className='li'+(i===qi?' cur':'');const n=document.createElement('span');n.className='n';n.textContent=i===qi?'▶':String(i+1);const t=document.createElement('span');t.className='t';t.textContent=label(x)+(x.t==='fr'?'  · manual next':'');
   const d=document.createElement('button');d.type='button';d.textContent='✕';d.setAttribute('aria-label','Remove');d.onclick=e=>{e.stopPropagation();removeAt(i)};r.onclick=()=>playAt(i);r.append(n,t,d);ls.appendChild(r)});
  box.appendChild(ls)}
 function playAt(i){qi=i;fails=0;saveQ();renderQ();start(q[i],false,true)}
-function replay(){if(!cur)return;try{if(cur.t==='yt'&&yt){if(cur.v)yt.seekTo(0);else if(yt.playVideoAt)yt.playVideoAt(0);yt.playVideo()}else if(cur.t==='sc'&&sc){sc.seekTo(0);sc.play()}else if(cur.t==='sp'&&sp){if(sp.restart)sp.restart();else sp.play()}else if(au){au.currentTime=0;au.play().catch(()=>{})}}catch(e){}}
+function replay(){if(!cur)return;try{if(cur.t==='yt'&&yt){if(cur.list&&yt.playVideoAt)yt.playVideoAt(0);else yt.seekTo(0);yt.playVideo()}else if(cur.t==='sc'&&sc){sc.seekTo(0);sc.play()}else if(cur.t==='sp'&&sp){if(sp.restart)sp.restart();else sp.play()}else if(au){au.currentTime=0;au.play().catch(()=>{})}}catch(e){}}
 function advance(d){if(q.length<=1){replay();return}let n=qi+(d||1);if(n>=q.length)n=0;if(n<0)n=q.length-1;playAt(n)}
-function ended(){if(q.length>1)advance(1);else replay()}
+function ended(){const n=Date.now();if(n-lastEnd<2500)return;lastEnd=n;if(q.length>1)advance(1);else replay()}
 function skipErr(){fails++;if(q.length>1&&fails<q.length)setTimeout(()=>advance(1),1500)}
 function toBuiltIn(){teardown();cur=null;qi=-1;saveQ();renderQ();msg('Using the built-in music.');if(window.__bgmSet)window.__bgmSet(true)}
 function clearQ(){q=[];toBuiltIn()}
@@ -1818,6 +1821,7 @@ $('mxdef').onclick=toBuiltIn;
 $('mxv').oninput=()=>{vol=+$('mxv').value;try{localStorage.setItem('cl_mu_vol',vol)}catch(e){}if(yt&&yt.setVolume)yt.setVolume(vol);if(sc&&sc.setVolume)sc.setVolume(vol);if(au)au.volume=vol/100};
 /* restore the saved link; browsers only allow sound after a first tap, so start then */
 try{let sv=JSON.parse(localStorage.getItem('cl_mu_q')||'null');if(!sv){const o=JSON.parse(localStorage.getItem('cl_mu_src')||'null');if(o&&o.t)sv={items:[o],i:0}}if(sv&&sv.items&&sv.items.length){q=sv.items;qi=(sv.i>=0&&sv.i<q.length)?sv.i:-1;renderQ();if(qi>=0){const k=qi;addEventListener('pointerdown',()=>{if(qi===k&&!cur)start(q[k],false,false)},{once:true})}}}catch(e){}
+setInterval(()=>{try{if(cur&&cur.t==='yt'&&yt&&yt.getPlayerState&&yt.getPlayerState()===0)ended()}catch(e){}},1000);
 window.__mxSync();
 })();
 </script>
