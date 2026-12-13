@@ -1696,16 +1696,17 @@ let was=inCmp();if(was)arm();
 new MutationObserver(()=>{const n=inCmp();if(n===was)return;was=n;if(n)arm();else{hide();disarm()}}).observe(bd,{attributes:true,attributeFilter:['class']});
 })();
 </script>
-<style>#mxp{position:fixed;top:calc(env(safe-area-inset-top,0px) + 64px);right:10px;width:min(330px,calc(100vw - 20px));box-sizing:border-box;z-index:31;background:rgba(10,16,28,.96);border:1px solid #4a5a78;border-radius:14px;padding:12px;color:#f2f5fb;font:600 .88rem system-ui,sans-serif;display:flex;flex-direction:column;gap:9px;max-height:calc(100vh - 80px);overflow:auto;transition:transform .2s}#mxp.cl{transform:translateX(130vw);pointer-events:none}#mxp .r{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#mxp .sp{flex:1}#mxp input[type=text]{width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid #4a5a78;background:#0b1220;color:#fff;font-size:.9rem}#mxp button,#mxp .fb{padding:9px 11px;border-radius:10px;border:1px solid #4a5a78;background:#1c2740;color:#fff;font:700 .82rem system-ui,sans-serif;cursor:pointer;white-space:nowrap}#mxp .gr{background:#1f7a3f;border-color:#3ddc84}#mxp input[type=range]{flex:1}#mxs{font-weight:500;font-size:.8rem;opacity:.85;line-height:1.35}#mxs:empty{display:none}#mxw:empty{display:none}#mxw iframe{width:100%;border:0;border-radius:10px;display:block}</style>
+<style>#mxp{position:fixed;top:calc(env(safe-area-inset-top,0px) + 64px);right:10px;width:min(330px,calc(100vw - 20px));box-sizing:border-box;z-index:31;background:rgba(10,16,28,.96);border:1px solid #4a5a78;border-radius:14px;padding:12px;color:#f2f5fb;font:600 .88rem system-ui,sans-serif;display:flex;flex-direction:column;gap:9px;max-height:calc(100vh - 80px);overflow:auto;transition:transform .2s}#mxp.cl{transform:translateX(130vw);pointer-events:none}#mxp .r{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#mxp .sp{flex:1}#mxp input[type=text]{width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid #4a5a78;background:#0b1220;color:#fff;font-size:.9rem}#mxp button,#mxp .fb{padding:9px 11px;border-radius:10px;border:1px solid #4a5a78;background:#1c2740;color:#fff;font:700 .82rem system-ui,sans-serif;cursor:pointer;white-space:nowrap}#mxp .gr{background:#1f7a3f;border-color:#3ddc84}#mxp input[type=range]{flex:1}#mxs{font-weight:500;font-size:.8rem;opacity:.85;line-height:1.35}#mxs:empty{display:none}#mxw:empty{display:none}#mxq:empty{display:none}#mxq{display:flex;flex-direction:column;gap:7px}#mxq .ls{display:flex;flex-direction:column;gap:5px;max-height:170px;overflow:auto}#mxq .li{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;cursor:pointer;background:#131c2f;border:1px solid transparent}#mxq .li.cur{background:#1f3a6e;border-color:#4d7cff}#mxq .li .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:.82rem}#mxq .li .n{opacity:.6;font-size:.75rem;min-width:1.2em}#mxq .li button{padding:2px 8px}#mxw iframe{width:100%;border:0;border-radius:10px;display:block}</style>
 <script>(function(){
 const $=id=>document.getElementById(id);
 const P=document.createElement('div');P.id='mxp';P.className='cl';
 P.innerHTML='<div class="r"><b class="sp">🎵 Music</b><button type="button" id="mxon"></button><button type="button" id="mxx" aria-label="Close">✕</button></div>'
 +'<input type="text" id="mxu" placeholder="Paste any music link (YouTube, Spotify, SoundCloud, Apple Music, Deezer, MP3…)" autocomplete="off" autocapitalize="off" spellcheck="false">'
-+'<div class="r"><button type="button" id="mxgo" class="gr">▶ Play link</button><label class="fb">📁 My file<input type="file" id="mxf" accept="audio/*" hidden></label><button type="button" id="mxdef">Built-in</button></div>'
++'<div class="r"><button type="button" id="mxadd" class="gr">➕ Add to queue</button><button type="button" id="mxgo">▶ Play now</button></div>'
++'<div class="r"><label class="fb">📁 My file<input type="file" id="mxf" accept="audio/*" hidden></label><button type="button" id="mxdef">Built-in</button></div><div id="mxq"></div>'
 +'<div class="r"><span>Volume</span><input type="range" id="mxv" min="0" max="100"></div><div id="mxs"></div><div id="mxw"></div>';
 document.body.appendChild(P);
-let cur=null,yt=null,sp=null,sc=null,frm=null,frUrl='',spApi=null,au=null,fileUrl=null,vol=60;
+let q=[],qi=-1,fails=0,spT=0,cur=null,yt=null,sp=null,sc=null,frm=null,frUrl='',spApi=null,au=null,fileUrl=null,vol=60;
 try{const v=localStorage.getItem('cl_mu_vol');if(v!==null&&+v>=0&&+v<=100)vol=+v}catch(e){}
 $('mxv').value=vol;
 const msg=t=>{$('mxs').textContent=t||''},wantOn=()=>!(window.__bgmWant&&!window.__bgmWant());
@@ -1734,28 +1735,52 @@ function parse(u){u=(u||'').trim();if(!u)return null;let m;
  return null}
 function teardown(){try{if(yt&&yt.destroy)yt.destroy()}catch(e){}yt=null;try{if(sp&&sp.destroy)sp.destroy()}catch(e){}sp=null;sc=null;frm=null;frUrl='';if(au){au.pause();au.removeAttribute('src');au.load();au=null}if(fileUrl){URL.revokeObjectURL(fileUrl);fileUrl=null}$('mxw').innerHTML=''}
 async function start(src,save,force){teardown();cur=src;msg('Loading…');
- if(save){try{localStorage.setItem('cl_mu_src',JSON.stringify(src))}catch(e){}}
  if((force||wantOn())&&window.__bgmSet)window.__bgmSet(true);
  try{
   if(src.t==='yt'){await ytReady();if(cur!==src)return;const d=document.createElement('div');$('mxw').appendChild(d);
-   const pv={autoplay:1,playsinline:1,loop:1,rel:0};if(src.v)pv.playlist=src.v;else{pv.listType='playlist';pv.list=src.list}
+   const pv={autoplay:1,playsinline:1,rel:0};if(!src.v){pv.listType='playlist';pv.list=src.list}
    yt=new YT.Player(d,{width:'100%',height:'170',videoId:src.v||undefined,playerVars:pv,events:{
     onReady:e=>{e.target.setVolume(vol);if(wantOn())e.target.playVideo();msg('YouTube music is on. Some videos block playing inside other apps — if so, try another link.')},
-    onStateChange:e=>{if(e.data===0&&src.v){e.target.seekTo(0);e.target.playVideo()}},
-    onError:()=>msg('YouTube would not play this one here (embedding is blocked or the link is wrong). Please try another link.')}})}
+    onStateChange:e=>{if(cur!==src)return;if(e.data===1)fails=0;if(e.data===0)ended()},
+    onError:()=>{if(cur!==src)return;msg('YouTube would not play this one here (embedding is blocked or the link is wrong).'+(q.length>1?' Skipping to the next song…':' Please try another link.'));skipErr()}}})}
   else if(src.t==='sp'){const a=await spReady();if(cur!==src)return;const d=document.createElement('div');$('mxw').appendChild(d);
-   a.createController(d,{uri:'spotify:'+src.k+':'+src.id,width:'100%',height:152},c=>{if(cur!==src){try{c.destroy()}catch(e){}return}sp=c;c.addListener('ready',()=>{if(wantOn())c.play()})});
+   a.createController(d,{uri:'spotify:'+src.k+':'+src.id,width:'100%',height:152},c=>{if(cur!==src){try{c.destroy()}catch(e){}return}sp=c;c.addListener('ready',()=>{if(wantOn())c.play()});c.addListener('playback_update',e=>{const d=(e&&e.data)||{};clearTimeout(spT);if(d.isPaused&&d.duration>0&&d.position>=d.duration-800){spT=setTimeout(()=>{if(cur===src)ended()},1500)}else if(!d.isPaused)fails=0})});
    msg('Spotify plays 30-second previews unless you are logged in to Spotify in this browser (Premium for full songs). If it does not start, press play on the Spotify box.')}
   else if(src.t==='sc'){await scReady();if(cur!==src)return;const f=document.createElement('iframe');f.allow='autoplay';f.height='166';
    f.src='https://w.soundcloud.com/player/?url='+encodeURIComponent(src.url)+'&auto_play='+(wantOn()?'true':'false')+'&hide_related=true&show_comments=false&visual=false';$('mxw').appendChild(f);
-   sc=SC.Widget(f);sc.bind(SC.Widget.Events.READY,()=>{sc.setVolume(vol)});sc.bind(SC.Widget.Events.FINISH,()=>{sc.getSounds(l=>{if(l.length<=1){sc.seekTo(0);sc.play()}})});
+   sc=SC.Widget(f);sc.bind(SC.Widget.Events.READY,()=>{sc.setVolume(vol)});sc.bind(SC.Widget.Events.PLAY,()=>{fails=0});sc.bind(SC.Widget.Events.FINISH,()=>{if(cur!==src)return;sc.getSounds(l=>sc.getCurrentSoundIndex(i=>{if(i>=l.length-1)ended()}))});
    msg('SoundCloud music is on. If it does not start, press play on the SoundCloud box.')}
   else if(src.t==='fr'){const f=document.createElement('iframe');f.allow='autoplay; encrypted-media; clipboard-write; fullscreen';f.height=String(src.h||175);if(wantOn())f.src=src.url;frm=f;frUrl=src.url;$('mxw').appendChild(f);
    msg('Playing in the music service player. Many services play only a 30-second preview unless you are logged in. Press play in the box if it does not start.')}
-  else{au=new Audio();au.loop=true;au.preload='auto';au.volume=vol/100;au.onerror=()=>msg(src.guess?"This link is not a playable song file, and I don't know how to play this website. Try the same song on YouTube, SoundCloud or Spotify, or save it and use My file.":"Couldn't play this audio. Use a direct .mp3 link, or pick a file from your device.");
+  else{au=new Audio();au.loop=q.length<=1;au.preload='auto';au.volume=vol/100;au.onended=()=>{if(cur===src)ended()};au.onplaying=()=>{fails=0};au.onerror=()=>{if(cur!==src)return;skipErr();msg(src.guess?"This link is not a playable song file, and I don't know how to play this website. Try the same song on YouTube, SoundCloud or Spotify, or save it and use My file.":"Couldn't play this audio. Use a direct .mp3 link, or pick a file from your device.")};
    au.src=src.t==='file'?(fileUrl=URL.createObjectURL(src.f)):src.url;
-   if(wantOn())au.play().then(()=>msg('Playing: '+(src.name||'your audio'))).catch(()=>msg('Press ▶ Play link to start the music.'));else msg('')}
+   if(wantOn())au.play().then(()=>msg('Playing: '+(src.name||'your audio'))).catch(()=>msg('Press ▶ Play now to start the music.'));else msg('')}
  }catch(e){msg('Could not load the music player. Check your internet connection and try again.')}}
+/* ---- queue: songs play one after another ---- */
+function label(x){if(x.title)return x.title;if(x.t==='yt')return x.v?'YouTube video':'YouTube playlist';if(x.t==='sp')return 'Spotify '+x.k;if(x.t==='sc')return 'SoundCloud';if(x.t==='file')return x.name||'My file';if(x.t==='fr'){try{return new URL(x.url).hostname.replace(/^(www|embed|widget)\./,'')}catch(e){return 'Music'}}return(x.url||'').split('/').pop().split('?')[0]||'Audio link'}
+function saveQ(){try{const items=q.filter(x=>x.t!=='file').map(x=>{const o=Object.assign({},x);return o});let i=-1;if(qi>=0&&q[qi]&&q[qi].t!=='file')i=q.slice(0,qi).filter(x=>x.t!=='file').length;if(items.length)localStorage.setItem('cl_mu_q',JSON.stringify({items,i}));else localStorage.removeItem('cl_mu_q');localStorage.removeItem('cl_mu_src')}catch(e){}}
+function renderQ(){const box=$('mxq');box.innerHTML='';if(au)au.loop=q.length<=1;if(!q.length)return;
+ const hd=document.createElement('div');hd.className='r';const b=document.createElement('b');b.className='sp';b.textContent='Queue ('+q.length+')';hd.appendChild(b);
+ const mk=(t,ti,fn)=>{const x=document.createElement('button');x.type='button';x.textContent=t;x.title=ti;x.setAttribute('aria-label',ti);x.onclick=fn;hd.appendChild(x)};
+ mk('⏮','Previous song',()=>advance(-1));mk('⏭','Next song',()=>advance(1));mk('Clear','Clear queue',clearQ);box.appendChild(hd);
+ const ls=document.createElement('div');ls.className='ls';
+ q.forEach((x,i)=>{const r=document.createElement('div');r.className='li'+(i===qi?' cur':'');const n=document.createElement('span');n.className='n';n.textContent=i===qi?'▶':String(i+1);const t=document.createElement('span');t.className='t';t.textContent=label(x);
+  const d=document.createElement('button');d.type='button';d.textContent='✕';d.setAttribute('aria-label','Remove');d.onclick=e=>{e.stopPropagation();removeAt(i)};r.onclick=()=>playAt(i);r.append(n,t,d);ls.appendChild(r)});
+ box.appendChild(ls)}
+function playAt(i){qi=i;fails=0;saveQ();renderQ();start(q[i],false,true)}
+function replay(){if(!cur)return;try{if(cur.t==='yt'&&yt){if(cur.v)yt.seekTo(0);else if(yt.playVideoAt)yt.playVideoAt(0);yt.playVideo()}else if(cur.t==='sc'&&sc){sc.seekTo(0);sc.play()}else if(cur.t==='sp'&&sp){if(sp.restart)sp.restart();else sp.play()}else if(au){au.currentTime=0;au.play().catch(()=>{})}}catch(e){}}
+function advance(d){if(q.length<=1){replay();return}let n=qi+(d||1);if(n>=q.length)n=0;if(n<0)n=q.length-1;playAt(n)}
+function ended(){if(q.length>1)advance(1);else replay()}
+function skipErr(){fails++;if(q.length>1&&fails<q.length)setTimeout(()=>advance(1),1500)}
+function toBuiltIn(){teardown();cur=null;qi=-1;saveQ();renderQ();msg('Using the built-in music.');if(window.__bgmSet)window.__bgmSet(true)}
+function clearQ(){q=[];toBuiltIn()}
+function removeAt(i){const was=i===qi;q.splice(i,1);if(i<qi)qi--;if(was){if(q.length){qi=Math.min(i,q.length-1);saveQ();renderQ();start(q[qi],false,false)}else{toBuiltIn()}}else{saveQ();renderQ()}}
+async function fetchTitle(x){const e=encodeURIComponent;const ep=x.t==='yt'?'https://www.youtube.com/oembed?format=json&url='+e(x.v?'https://www.youtube.com/watch?v='+x.v:'https://www.youtube.com/playlist?list='+x.list):x.t==='sc'?'https://soundcloud.com/oembed?format=json&url='+e(x.url):x.t==='sp'?'https://open.spotify.com/oembed?url='+e('https://open.spotify.com/'+x.k+'/'+x.id):null;if(!ep)return;try{const r=await fetch(ep);const j=await r.json();if(j&&j.title){x.title=String(j.title).slice(0,80);renderQ();saveQ()}}catch(e){}}
+function enqueue(x,now){let extra=x.t==='fr'?' This service cannot tell the game when a song ends, so press ⏭ for the next one.':'';
+ if(now&&qi>=0){q.splice(qi+1,0,x);playAt(qi+1)}
+ else if(now||!cur){q.push(x);playAt(q.length-1)}
+ else{q.push(x);saveQ();renderQ();msg('Added to the queue ('+q.length+' songs). It plays after the current song.'+extra);fetchTitle(x);return}
+ if(extra&&q.length>1)msg(($('mxs').textContent||'')+extra);fetchTitle(x)}
 window.__mx={on:()=>!!cur,
  play(){if(!cur)return;if(cur.t==='yt'){if(yt&&yt.playVideo)yt.playVideo()}else if(cur.t==='sp'){if(sp&&sp.play)sp.play()}else if(cur.t==='sc'){if(sc&&sc.play)sc.play()}else if(cur.t==='fr'){if(frm&&frm.getAttribute('src')!==frUrl)frm.src=frUrl}else if(au)au.play().catch(()=>{})},
  pause(){if(!cur)return;if(cur.t==='yt'){if(yt&&yt.pauseVideo)yt.pauseVideo()}else if(cur.t==='sp'){if(sp&&sp.pause)sp.pause()}else if(cur.t==='sc'){if(sc&&sc.pause)sc.pause()}else if(cur.t==='fr'){if(frm)frm.src='about:blank'}else if(au)au.pause()}};
@@ -1763,13 +1788,14 @@ window.__mxSync=()=>{const w=window.__bgmWant?window.__bgmWant():true,b=$('mxon'
 window.__mxPanel=()=>{P.classList.toggle('cl');window.__mxSync()};
 $('mxx').onclick=()=>P.classList.add('cl');
 $('mxon').onclick=()=>{if(window.__bgmSet)window.__bgmSet(!window.__bgmWant())};
-const go=()=>{const src=parse($('mxu').value);if(!src){msg('That link is not recognised. Paste a YouTube or Spotify link, or a direct .mp3 link.');return}if(src.t==='no'){msg('This music service ('+src.host+") doesn't allow its songs to play inside other apps, so the link cannot run here. Tip: open the same song on YouTube and paste that link, or save the song and use My file.");return}start(src,true,true)};
-$('mxgo').onclick=go;$('mxu').addEventListener('keydown',e=>{if(e.key==='Enter')go()});
-$('mxf').onchange=e=>{const f=e.target.files&&e.target.files[0];if(!f)return;$('mxu').value='';start({t:'file',f:f,name:f.name},false,true);e.target.value=''};
-$('mxdef').onclick=()=>{teardown();cur=null;try{localStorage.removeItem('cl_mu_src')}catch(e){}$('mxu').value='';msg('Using the built-in music.');if(window.__bgmSet)window.__bgmSet(true)};
+const getSrc=()=>{const src=parse($('mxu').value);if(!src){msg('That link is not recognised. Paste a YouTube or Spotify link, or a direct .mp3 link.');return null}if(src.t==='no'){msg('This music service ('+src.host+") doesn't allow its songs to play inside other apps, so the link cannot run here. Tip: open the same song on YouTube and paste that link, or save the song and use My file.");return null}return src};
+const addIt=now=>{const x=getSrc();if(!x)return;$('mxu').value='';enqueue(x,now)};
+$('mxadd').onclick=()=>addIt(false);$('mxgo').onclick=()=>addIt(true);$('mxu').addEventListener('keydown',e=>{if(e.key==='Enter')addIt(false)});
+$('mxf').onchange=e=>{const f=e.target.files&&e.target.files[0];if(!f)return;$('mxu').value='';enqueue({t:'file',f:f,name:f.name},false);e.target.value=''};
+$('mxdef').onclick=toBuiltIn;
 $('mxv').oninput=()=>{vol=+$('mxv').value;try{localStorage.setItem('cl_mu_vol',vol)}catch(e){}if(yt&&yt.setVolume)yt.setVolume(vol);if(sc&&sc.setVolume)sc.setVolume(vol);if(au)au.volume=vol/100};
 /* restore the saved link; browsers only allow sound after a first tap, so start then */
-try{const sv=JSON.parse(localStorage.getItem('cl_mu_src')||'null');if(sv&&sv.t){$('mxu').value=sv.raw||sv.url||'';addEventListener('pointerdown',()=>start(sv,false,false),{once:true})}}catch(e){}
+try{let sv=JSON.parse(localStorage.getItem('cl_mu_q')||'null');if(!sv){const o=JSON.parse(localStorage.getItem('cl_mu_src')||'null');if(o&&o.t)sv={items:[o],i:0}}if(sv&&sv.items&&sv.items.length){q=sv.items;qi=(sv.i>=0&&sv.i<q.length)?sv.i:-1;renderQ();if(qi>=0){const k=qi;addEventListener('pointerdown',()=>{if(qi===k&&!cur)start(q[k],false,false)},{once:true})}}}catch(e){}
 window.__mxSync();
 })();
 </script>
