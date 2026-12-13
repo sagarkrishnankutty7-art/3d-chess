@@ -3,6 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="3D Chess">
+<meta name="theme-color" content="#0a0e15">
 <title>3D Chess</title>
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
@@ -203,6 +208,16 @@ video.vr.hid{position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;l
 <div class="tip">Tap a piece, then a mark to move. Drag to rotate the view, scroll to zoom.</div>
 <div id="p1" class="fp"><span class="ft"></span><button class="fh">Hint</button></div><div id="p2" class="fp"><span class="ft"></span><button class="fh">Hint</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ---- full screen helpers (work with the webkit-prefixed API on iPad / older mobile browsers) ---- */
+function fsEl(){return document.fullscreenElement||document.webkitFullscreenElement||null}
+function fsOK(){const d=document.documentElement;return !!(d.requestFullscreen||d.webkitRequestFullscreen)}
+function fsReq(){const d=document.documentElement;try{const f=d.requestFullscreen||d.webkitRequestFullscreen;if(!f)return Promise.resolve();const r=f.call(d,{navigationUI:'hide'});return r&&r.then?r:Promise.resolve()}catch(e){return Promise.resolve()}}
+function fsExit(){try{const f=document.exitFullscreen||document.webkitExitFullscreen;const r=f&&f.call(document);return r&&r.then?r:Promise.resolve()}catch(e){return Promise.resolve()}}
+function fsHint(){const st=navigator.standalone||(matchMedia&&matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches);const t=document.createElement('div');t.textContent=st?'Already in full screen.':'This browser cannot go full screen. On iPhone: tap Share, then Add to Home Screen, and open the game from that icon.';t.style.cssText='position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 24px);transform:translateX(-50%);width:max-content;max-width:88vw;z-index:100001;background:rgba(10,16,28,.96);color:#fff;border:1px solid #4a5a78;border-radius:12px;padding:12px 14px;font:600 .9rem system-ui,sans-serif;text-align:center';document.body.appendChild(t);setTimeout(()=>t.remove(),6000)}
+document.addEventListener('webkitfullscreenchange',()=>document.dispatchEvent(new Event('fullscreenchange')));
+document.addEventListener('fullscreenchange',()=>{[120,450].forEach(t=>setTimeout(()=>window.dispatchEvent(new Event('resize')),t))});
+</script>
 <script>(function(){const T=THREE,mul=(C,f)=>class extends C{constructor(...a){f(a);super(...a)}};
 T.SphereGeometry=mul(T.SphereGeometry,a=>{a[1]=Math.min(96,Math.round((a[1]||32)*2));a[2]=Math.min(64,Math.round((a[2]||16)*2))});
 T.CylinderGeometry=mul(T.CylinderGeometry,a=>{a[3]=Math.min(96,Math.round((a[3]||8)*2.5))});
@@ -530,8 +545,8 @@ psel.add(new Option(PS[PS.length-1].n,PS.length-1));
 psel.onchange=()=>setSet(+psel.value);bsel.onchange=()=>setBoard(+bsel.value);
 const fsB=document.getElementById('fs'),opB=document.getElementById('op'),bd=document.body;
 function setFS(on){if(!on&&ff){setFF(false);return}bd.classList.toggle('fs',on);if(!on)bd.classList.remove('opt');fsB.textContent=on?'Exit full screen':'Full screen';setTimeout(fit,60);setTimeout(fit,400)}
-fsB.onclick=async()=>{const on=!bd.classList.contains('fs');setFS(on);try{if(on&&document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else if(!on&&document.fullscreenElement)await document.exitFullscreen()}catch(e){}};
-document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&bd.classList.contains('fs'))setFS(false)});
+fsB.onclick=async()=>{const on=!bd.classList.contains('fs');setFS(on);try{if(on)await fsReq();else if(!on&&fsEl())await fsExit()}catch(e){}};
+document.addEventListener('fullscreenchange',()=>{if(!fsEl()&&bd.classList.contains('fs'))setFS(false)});
 opB.onclick=()=>{bd.classList.toggle('opt');setTimeout(fit,60);setTimeout(fit,350)};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&bd.classList.contains('fs'))setFS(false)});
 function panels(){const ms=legal(s),chk=inChk(s),over=!ms.length;
@@ -541,8 +556,8 @@ function panels(){const ms=legal(s),chk=inChk(s),over=!ms.length;
 document.querySelectorAll('.fh').forEach(b=>{b.onclick=()=>document.getElementById('hn').click()});
 let ffs=null;
 function setFF(on){if(on===ff)return;ff=on;bd.classList.toggle('ff',on);document.getElementById('ffb').textContent=on?'Exit face to face':'Face to face';
- if(on){mode.value='two';ffs={az,el,dist};az=0;el=1.2;dist=Math.max(dist,16);setFS(true);try{const r=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();if(r&&r.catch)r.catch(()=>{})}catch(e){}}
- else{if(ffs){az=ffs.az;el=ffs.el;dist=ffs.dist}setFS(false);try{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(e){}}
+ if(on){mode.value='two';ffs={az,el,dist};az=0;el=1.2;dist=Math.max(dist,16);setFS(true);try{const r=fsReq();if(r&&r.catch)r.catch(()=>{})}catch(e){}}
+ else{if(ffs){az=ffs.az;el=ffs.el;dist=ffs.dist}setFS(false);try{if(fsEl())fsExit().catch(()=>{})}catch(e){}}
  sel=-1;targets=[];hint=null;rebuild()}
 document.getElementById('ffb').onclick=()=>setFF(!ff);
 /* ===== Seated players (optional) ===== */
@@ -787,8 +802,8 @@ const keep=i=>{const p=PS[i];if(p.hp)return true;if(/glass/i.test(p.n)||p.w.o||p
 const ids=PS.map((p,i)=>i).filter(keep).sort((a,b)=>(!!PS[b].hp)-(!!PS[a].hp)||a-b);
 while(psel.options.length)psel.remove(0);ids.forEach(i=>psel.add(new Option(PS[i].n,i)));
 psel.value=first;setSet(first);
-const fb=fsB,_fsc=fb.onclick;fb.onclick=async()=>{if(!bd.classList.contains('cm'))return _fsc();try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch(e){}};
-document.addEventListener('fullscreenchange',()=>{fb.textContent=document.fullscreenElement?'Exit full screen':'Full screen'});
+const fb=fsB,_fsc=fb.onclick;fb.onclick=async()=>{if(!bd.classList.contains('cm'))return _fsc();if(!fsEl()&&!fsOK()){fsHint();return}try{if(fsEl())await fsExit();else await fsReq()}catch(e){}};
+document.addEventListener('fullscreenchange',()=>{fb.textContent=fsEl()?'Exit full screen':'Full screen'});
 })();
 </script>
 <div id="b2d" aria-label="Flat chess board"></div><div id="lvb"></div><button id="hud" aria-label="Coins and levels"></button><div id="tz"></div><div id="wl" role="dialog" aria-label="Rewards and levels"></div>
@@ -901,7 +916,7 @@ const pt=new Map();let pd=0;cv.addEventListener('pointerdown',e=>{pt.set(e.point
 cv.addEventListener('pointermove',e=>{if(!pt.has(e.pointerId))return;pt.set(e.pointerId,e);if(pt.size===2){const[a,b]=[...pt.values()],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(pd)setZK(window.ZK+(d-pd)/450);pd=d}});
 const up=e=>{pt.delete(e.pointerId);pd=0};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 /* full screen button */
-const toggleFs=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch(e){}};$('bFs').onclick=toggleFs;
+const toggleFs=async()=>{if(!fsEl()&&!fsOK()){fsHint();return}try{if(fsEl())await fsExit();else await fsReq()}catch(e){}};$('bFs').onclick=toggleFs;
 /* background music (generated, no files) */
 let ac,mg,tm,nx=0,want=true;try{want=localStorage.getItem('cl_mu')!=='0'}catch(e){}
 const N=m=>440*Math.pow(2,(m-69)/12),PR=[[57,60,64],[53,57,60],[55,60,64],[55,59,62]],BAR=3.4;let bi=0;
@@ -1631,10 +1646,10 @@ window.__prof={me:ME,pres,box,face};
 try{rebuild()}catch(e){}
 })();
 </script>
-<style>body.cm:not(.ff) #bLt{right:290px}#glp{display:none;position:fixed;top:calc(env(safe-area-inset-top,0px) + 64px);right:10px;max-width:calc(100vw - 20px);z-index:31;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:rgba(10,16,28,.94);border:1px solid #4a5a78;color:#f2f5fb;font:600 .9rem system-ui,sans-serif}#glp.on{display:flex}#glp .sw{width:38px;height:38px;border-radius:50%;border:3px solid #4a5a78;cursor:pointer;padding:0}#glp .sw.sel{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.35)}#glp .tg{height:38px;padding:0 14px;border-radius:19px;border:2px solid #4a5a78;background:#222;color:#fff;font:700 .85rem system-ui,sans-serif;cursor:pointer}#glp .tg.is-on{background:#1f7a3f;border-color:#3ddc84}#glp.dis .sw{opacity:.45}</style>
+<style>body.cm:not(.ff) #bLt{right:290px}#glp{display:none;position:fixed;top:calc(env(safe-area-inset-top,0px) + 64px);right:10px;width:min(272px,calc(100vw - 20px));box-sizing:border-box;flex-wrap:wrap;z-index:31;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:rgba(10,16,28,.94);border:1px solid #4a5a78;color:#f2f5fb;font:600 .9rem system-ui,sans-serif}#glp.on{display:flex}#glp .sw{width:38px;height:38px;border-radius:50%;border:3px solid #4a5a78;cursor:pointer;padding:0}#glp .sw.sel{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.35)}#glp .tg{flex:1 1 100%;height:38px;padding:0 14px;border-radius:19px;border:2px solid #4a5a78;background:#222;color:#fff;font:700 .85rem system-ui,sans-serif;cursor:pointer}#glp .tg.is-on{background:#1f7a3f;border-color:#3ddc84}#glp.dis .sw{opacity:.45}</style>
 <script>(function(){
-const CL=[['Blue',0x2e6bff],['Red',0xff2d2d],['Yellow',0xffd21f],['White',0xffffff],['Green',0x22e05a]];
-let on=true,idx=2;try{const v=JSON.parse(localStorage.getItem('cl_pgl')||'null');if(v){on=!!v.on;idx=Math.max(0,Math.min(4,v.i|0))}}catch(e){}
+const CL=[['Blue',0x2e6bff],['Red',0xff2d2d],['Yellow',0xffd21f],['White',0xffffff],['Green',0x22e05a],['Pink',0xff5fb0],['Violet',0x9a6bff],['Orange',0xff7a1a],['Purple',0xc026d3],['Burgundy',0xb0123a]];
+let on=true,idx=2;try{const v=JSON.parse(localStorage.getItem('cl_pgl')||'null');if(v){on=!!v.on;idx=Math.max(0,Math.min(CL.length-1,v.i|0))}}catch(e){}
 const hex=c=>'#'+('000000'+c.toString(16)).slice(-6);
 const bt=document.createElement('button');bt.className='ib';bt.id='bLt';bt.textContent='💡';bt.setAttribute('aria-label','Piece light');bt.title='Piece light';document.body.appendChild(bt);
 const pn=document.createElement('div');pn.id='glp';
@@ -1686,28 +1701,38 @@ new MutationObserver(()=>{const n=inCmp();if(n===was)return;was=n;if(n)arm();els
 const $=id=>document.getElementById(id);
 const P=document.createElement('div');P.id='mxp';P.className='cl';
 P.innerHTML='<div class="r"><b class="sp">🎵 Music</b><button type="button" id="mxon"></button><button type="button" id="mxx" aria-label="Close">✕</button></div>'
-+'<input type="text" id="mxu" placeholder="Paste YouTube / Spotify / MP3 link" autocomplete="off" autocapitalize="off" spellcheck="false">'
++'<input type="text" id="mxu" placeholder="Paste any music link (YouTube, Spotify, SoundCloud, Apple Music, Deezer, MP3…)" autocomplete="off" autocapitalize="off" spellcheck="false">'
 +'<div class="r"><button type="button" id="mxgo" class="gr">▶ Play link</button><label class="fb">📁 My file<input type="file" id="mxf" accept="audio/*" hidden></label><button type="button" id="mxdef">Built-in</button></div>'
 +'<div class="r"><span>Volume</span><input type="range" id="mxv" min="0" max="100"></div><div id="mxs"></div><div id="mxw"></div>';
 document.body.appendChild(P);
-let cur=null,yt=null,sp=null,spApi=null,au=null,fileUrl=null,vol=60;
+let cur=null,yt=null,sp=null,sc=null,frm=null,frUrl='',spApi=null,au=null,fileUrl=null,vol=60;
 try{const v=localStorage.getItem('cl_mu_vol');if(v!==null&&+v>=0&&+v<=100)vol=+v}catch(e){}
 $('mxv').value=vol;
 const msg=t=>{$('mxs').textContent=t||''},wantOn=()=>!(window.__bgmWant&&!window.__bgmWant());
 const load=(src,id)=>new Promise((ok,no)=>{if($(id))return ok();const s=document.createElement('script');s.id=id;s.src=src;s.onload=ok;s.onerror=()=>no(new Error('load'));document.head.appendChild(s)});
 const ytReady=()=>new Promise((ok,no)=>{if(window.YT&&YT.Player)return ok();const pv=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=()=>{if(pv)pv();ok()};load('https://www.youtube.com/iframe_api','ytapi').catch(no)});
+const scReady=()=>new Promise((ok,no)=>{if(window.SC&&SC.Widget)return ok();const e=$('scapi');if(e){e.addEventListener('load',ok);return}load('https://w.soundcloud.com/player/api.js','scapi').then(ok,no)});
 const spReady=()=>new Promise((ok,no)=>{if(spApi)return ok(spApi);window.onSpotifyIframeApiReady=a=>{spApi=a;ok(a)};load('https://open.spotify.com/embed/iframe-api/v1','spapi').catch(no)});
 function parse(u){u=(u||'').trim();if(!u)return null;let m;
  if(m=/^spotify:(track|album|playlist|episode|show|artist):([A-Za-z0-9]+)/.exec(u))return{t:'sp',k:m[1],id:m[2],raw:u};
  if(m=/open\.spotify\.com\/(?:intl-[a-z]+\/)?(?:embed\/)?(track|album|playlist|episode|show|artist)\/([A-Za-z0-9]+)/.exec(u))return{t:'sp',k:m[1],id:m[2],raw:u};
- try{const x=new URL(/^https?:\/\//i.test(u)?u:'https://'+u),h=x.hostname.replace(/^(www|m|music)\./,'');
+ try{const x=new URL(/^https?:\/\//i.test(u)?u:'https://'+u),h=x.hostname.replace(/^(www|m|music)\./,'');if(h.indexOf('.')<0)return null;
   if(h==='youtu.be'){const v=x.pathname.split('/')[1];if(v)return{t:'yt',v,raw:u}}
   if(h==='youtube.com'||h==='youtube-nocookie.com'){let v=x.searchParams.get('v');const l=x.searchParams.get('list'),pm=/^\/(shorts|embed|live|v)\/([\w-]{6,})/.exec(x.pathname);if(!v&&pm)v=pm[2];
    if(v)return{t:'yt',v,raw:u};if(l)return{t:'yt',list:l,raw:u}}
-  if(/\.(mp3|m4a|aac|ogg|oga|wav|flac|opus|weba)$/i.test(x.pathname))return{t:'au',url:x.href,raw:u};
+  const pn=x.pathname;let mm;
+  if(h==='soundcloud.com'||h==='on.soundcloud.com')return{t:'sc',url:x.href,raw:u};
+  if(/(^|\.)music\.apple\.com$/.test(x.hostname)){const song=/[?&]i=\d+/.test(x.search)||/\/song\//.test(pn);return{t:'fr',url:'https://embed.music.apple.com'+pn+x.search,h:song?175:450,raw:u}}
+  if(h==='deezer.com'&&(mm=/\/(track|album|playlist|episode|show)\/(\d+)/.exec(pn)))return{t:'fr',url:'https://widget.deezer.com/widget/dark/'+mm[1]+'/'+mm[2]+'?autoplay=true&tracklist=false',h:mm[1]==='track'?150:300,raw:u};
+  if(h==='mixcloud.com'&&pn.length>3)return{t:'fr',url:'https://www.mixcloud.com/widget/iframe/?hide_cover=1&mini=1&autoplay=1&feed='+encodeURIComponent(pn),h:120,raw:u};
+  if(h==='audiomack.com'&&(mm=/^\/([^/]+)\/(song|album|playlist)\/([^/?#]+)/.exec(pn)))return{t:'fr',url:'https://audiomack.com/embed/'+mm[2]+'/'+mm[1]+'/'+mm[3],h:mm[2]==='song'?252:400,raw:u};
+  if((h==='tidal.com'||h==='listen.tidal.com')&&(mm=/\/(track|album|playlist)\/([\w-]+)/.exec(pn)))return{t:'fr',url:'https://embed.tidal.com/'+mm[1]+'s/'+mm[2],h:mm[1]==='track'?150:400,raw:u};
+  if(/\.(mp3|m4a|aac|ogg|oga|wav|flac|opus|weba)$/i.test(pn))return{t:'au',url:x.href,raw:u};
+  if(/(saavn|gaana|wynk|hungama|resso|amazon|bandcamp|spotify\.link|shazam)/i.test(h))return{t:'no',host:h,raw:u};
+  return{t:'au',url:x.href,raw:u,guess:true};
  }catch(e){}
  return null}
-function teardown(){try{if(yt&&yt.destroy)yt.destroy()}catch(e){}yt=null;try{if(sp&&sp.destroy)sp.destroy()}catch(e){}sp=null;if(au){au.pause();au.removeAttribute('src');au.load();au=null}if(fileUrl){URL.revokeObjectURL(fileUrl);fileUrl=null}$('mxw').innerHTML=''}
+function teardown(){try{if(yt&&yt.destroy)yt.destroy()}catch(e){}yt=null;try{if(sp&&sp.destroy)sp.destroy()}catch(e){}sp=null;sc=null;frm=null;frUrl='';if(au){au.pause();au.removeAttribute('src');au.load();au=null}if(fileUrl){URL.revokeObjectURL(fileUrl);fileUrl=null}$('mxw').innerHTML=''}
 async function start(src,save,force){teardown();cur=src;msg('Loading…');
  if(save){try{localStorage.setItem('cl_mu_src',JSON.stringify(src))}catch(e){}}
  if((force||wantOn())&&window.__bgmSet)window.__bgmSet(true);
@@ -1721,25 +1746,37 @@ async function start(src,save,force){teardown();cur=src;msg('Loading…');
   else if(src.t==='sp'){const a=await spReady();if(cur!==src)return;const d=document.createElement('div');$('mxw').appendChild(d);
    a.createController(d,{uri:'spotify:'+src.k+':'+src.id,width:'100%',height:152},c=>{if(cur!==src){try{c.destroy()}catch(e){}return}sp=c;c.addListener('ready',()=>{if(wantOn())c.play()})});
    msg('Spotify plays 30-second previews unless you are logged in to Spotify in this browser (Premium for full songs). If it does not start, press play on the Spotify box.')}
-  else{au=new Audio();au.loop=true;au.preload='auto';au.volume=vol/100;au.onerror=()=>msg("Couldn't play this audio. Use a direct .mp3 link, or pick a file from your device.");
+  else if(src.t==='sc'){await scReady();if(cur!==src)return;const f=document.createElement('iframe');f.allow='autoplay';f.height='166';
+   f.src='https://w.soundcloud.com/player/?url='+encodeURIComponent(src.url)+'&auto_play='+(wantOn()?'true':'false')+'&hide_related=true&show_comments=false&visual=false';$('mxw').appendChild(f);
+   sc=SC.Widget(f);sc.bind(SC.Widget.Events.READY,()=>{sc.setVolume(vol)});sc.bind(SC.Widget.Events.FINISH,()=>{sc.getSounds(l=>{if(l.length<=1){sc.seekTo(0);sc.play()}})});
+   msg('SoundCloud music is on. If it does not start, press play on the SoundCloud box.')}
+  else if(src.t==='fr'){const f=document.createElement('iframe');f.allow='autoplay; encrypted-media; clipboard-write; fullscreen';f.height=String(src.h||175);if(wantOn())f.src=src.url;frm=f;frUrl=src.url;$('mxw').appendChild(f);
+   msg('Playing in the music service player. Many services play only a 30-second preview unless you are logged in. Press play in the box if it does not start.')}
+  else{au=new Audio();au.loop=true;au.preload='auto';au.volume=vol/100;au.onerror=()=>msg(src.guess?"This link is not a playable song file, and I don't know how to play this website. Try the same song on YouTube, SoundCloud or Spotify, or save it and use My file.":"Couldn't play this audio. Use a direct .mp3 link, or pick a file from your device.");
    au.src=src.t==='file'?(fileUrl=URL.createObjectURL(src.f)):src.url;
    if(wantOn())au.play().then(()=>msg('Playing: '+(src.name||'your audio'))).catch(()=>msg('Press ▶ Play link to start the music.'));else msg('')}
  }catch(e){msg('Could not load the music player. Check your internet connection and try again.')}}
 window.__mx={on:()=>!!cur,
- play(){if(!cur)return;if(cur.t==='yt'){if(yt&&yt.playVideo)yt.playVideo()}else if(cur.t==='sp'){if(sp&&sp.play)sp.play()}else if(au)au.play().catch(()=>{})},
- pause(){if(!cur)return;if(cur.t==='yt'){if(yt&&yt.pauseVideo)yt.pauseVideo()}else if(cur.t==='sp'){if(sp&&sp.pause)sp.pause()}else if(au)au.pause()}};
+ play(){if(!cur)return;if(cur.t==='yt'){if(yt&&yt.playVideo)yt.playVideo()}else if(cur.t==='sp'){if(sp&&sp.play)sp.play()}else if(cur.t==='sc'){if(sc&&sc.play)sc.play()}else if(cur.t==='fr'){if(frm&&frm.getAttribute('src')!==frUrl)frm.src=frUrl}else if(au)au.play().catch(()=>{})},
+ pause(){if(!cur)return;if(cur.t==='yt'){if(yt&&yt.pauseVideo)yt.pauseVideo()}else if(cur.t==='sp'){if(sp&&sp.pause)sp.pause()}else if(cur.t==='sc'){if(sc&&sc.pause)sc.pause()}else if(cur.t==='fr'){if(frm)frm.src='about:blank'}else if(au)au.pause()}};
 window.__mxSync=()=>{const w=window.__bgmWant?window.__bgmWant():true,b=$('mxon');b.textContent=w?'Music: ON':'Music: OFF';b.classList.toggle('gr',w)};
 window.__mxPanel=()=>{P.classList.toggle('cl');window.__mxSync()};
 $('mxx').onclick=()=>P.classList.add('cl');
 $('mxon').onclick=()=>{if(window.__bgmSet)window.__bgmSet(!window.__bgmWant())};
-const go=()=>{const src=parse($('mxu').value);if(!src){msg('That link is not recognised. Paste a YouTube or Spotify link, or a direct .mp3 link.');return}start(src,true,true)};
+const go=()=>{const src=parse($('mxu').value);if(!src){msg('That link is not recognised. Paste a YouTube or Spotify link, or a direct .mp3 link.');return}if(src.t==='no'){msg('This music service ('+src.host+") doesn't allow its songs to play inside other apps, so the link cannot run here. Tip: open the same song on YouTube and paste that link, or save the song and use My file.");return}start(src,true,true)};
 $('mxgo').onclick=go;$('mxu').addEventListener('keydown',e=>{if(e.key==='Enter')go()});
 $('mxf').onchange=e=>{const f=e.target.files&&e.target.files[0];if(!f)return;$('mxu').value='';start({t:'file',f:f,name:f.name},false,true);e.target.value=''};
 $('mxdef').onclick=()=>{teardown();cur=null;try{localStorage.removeItem('cl_mu_src')}catch(e){}$('mxu').value='';msg('Using the built-in music.');if(window.__bgmSet)window.__bgmSet(true)};
-$('mxv').oninput=()=>{vol=+$('mxv').value;try{localStorage.setItem('cl_mu_vol',vol)}catch(e){}if(yt&&yt.setVolume)yt.setVolume(vol);if(au)au.volume=vol/100};
+$('mxv').oninput=()=>{vol=+$('mxv').value;try{localStorage.setItem('cl_mu_vol',vol)}catch(e){}if(yt&&yt.setVolume)yt.setVolume(vol);if(sc&&sc.setVolume)sc.setVolume(vol);if(au)au.volume=vol/100};
 /* restore the saved link; browsers only allow sound after a first tap, so start then */
 try{const sv=JSON.parse(localStorage.getItem('cl_mu_src')||'null');if(sv&&sv.t){$('mxu').value=sv.raw||sv.url||'';addEventListener('pointerdown',()=>start(sv,false,false),{once:true})}}catch(e){}
 window.__mxSync();
+})();
+</script>
+<style>@supports (height:100dvh){body{min-height:100dvh}body.fs,body.cm:not(.ff){height:100dvh}body.fs #stage,body.cm:not(.ff) #stage{height:100dvh}#bgc{height:100dvh}}</style>
+<style>body.menu .ib,body.menu #glp{display:none!important}body.menu #mxp{transform:translateX(130vw)!important;pointer-events:none!important}</style>
+<script>(function(){const b=document.body;
+new MutationObserver(()=>{if(!b.classList.contains('menu'))return;const g=document.getElementById('glp'),m=document.getElementById('mxp');if(g)g.classList.remove('on');if(m)m.classList.add('cl')}).observe(b,{attributes:true,attributeFilter:['class']});
 })();
 </script>
 </body>
