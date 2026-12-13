@@ -277,7 +277,7 @@ function aiMove(s){const ms=legal(s).sort(()=>Math.random()-.5),mx=s.turn==='w';
 
 let s=init(),hist=[],sel=-1,targets=[],last=null,busy=false,anim=null,az=0,el=.95,dist=14;
 const host=document.getElementById('stage'),st=document.getElementById('st'),mode=document.getElementById('mode');
-const vsAI=()=>mode.value==='ai';const lvl=document.getElementById('lvl'),ck1=document.getElementById('ck1'),ck2=document.getElementById('ck2'),coach=document.getElementById('coach');let hint=null,demoOn=false,saved=null,ff=false;
+const vsAI=()=>mode.value==='ai';const lvl=document.getElementById('lvl'),ck1=document.getElementById('ck1'),ck2=document.getElementById('ck2'),coach=document.getElementById('coach');let aiWon=false,hint=null,demoOn=false,saved=null,ff=false;
 const R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;const PRMAX=Math.min(Math.max(devicePixelRatio,1.5),2.5);R.setPixelRatio(PRMAX);
 host.appendChild(R.domElement);const cv=R.domElement;
 const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,100);
@@ -352,13 +352,14 @@ function rebuild(){while(pcs.children.length)pcs.remove(pcs.children[0]);while(m
  if(hint){flat(hint.f,0x4aa3ff,.75);flat(hint.t,0x4aa3ff,.75)}
  for(const m of ck1.checked?targets:[]){const[x,z]=pos(m.t),cap=s.b[m.t]||m.ep,risk=ck2.checked&&att(apply(s,m).b,m.t,s.turn==='w'?'b':'w'),o=new THREE.Mesh(cap?new THREE.RingGeometry(.36,.46,32):new THREE.CircleGeometry(.15,24),new THREE.MeshBasicMaterial({color:risk?0xf59e0b:0x2ec4a6,transparent:true,opacity:.85,side:THREE.DoubleSide,depthWrite:false}));o.rotation.x=-Math.PI/2;o.position.set(x,.02,z);marks.add(o)}
  const ms=legal(s),chk=inChk(s),side=s.turn==='w'?'White (gold)':'Black (copper)';
+ if(!ms.length&&chk&&s.turn==='b'&&vsAI()&&lvl.value!=='L'&&!aiWon){aiWon=true;setTimeout(()=>{if(window.cwAward)window.cwAward('ai')},700)}
  st.textContent=!ms.length?(chk?'Checkmate. '+(s.turn==='w'?'Black':'White')+' wins.':'Stalemate. The game is a draw.'):busy?'Computer is thinking…':side+' to move'+(chk?' (check)':'')}
 function click(i){if(busy||!legal(s).length||(vsAI()&&s.turn==='b'))return;
  const m=targets.find(m=>m.t===i);if(sel>=0&&m){play(m);return}
  const p=s.b[i];if(p&&isW(p)===(s.turn==='w')){sel=i;targets=legal(s).filter(m=>m.f===i)}else{sel=-1;targets=[]}rebuild()}
 function play(m){hist.push(s);s=apply(s,m);last=m;sel=-1;targets=[];anim={m,t0:performance.now()};rebuild();maybeAI()}
 function maybeAI(){if(vsAI()&&s.turn==='b'&&legal(s).length){busy=true;rebuild();setTimeout(()=>{const m=pickMove(s,+lvl.value);busy=false;if(m){const pp=s.b[m.f];msg='Computer moved its '+NM[pp.toLowerCase()]+' from '+sqn(m.f)+' to '+sqn(m.t)+(s.b[m.t]||m.ep?' and captured a piece.':'.')+' Your turn.';hist.push(s);s=apply(s,m);last=m;anim={m,t0:performance.now()}}rebuild()},seated?SD+300:350)}}
-function reset(){s=init();hist=[];sel=-1;targets=[];last=null;busy=false;anim=null;az=0;rebuild()}
+function reset(){aiWon=false;s=init();hist=[];sel=-1;targets=[];last=null;busy=false;anim=null;az=0;rebuild()}
 document.getElementById('nw').onclick=reset;mode.onchange=reset;
 document.getElementById('fl').onclick=()=>{az+=Math.PI};
 document.getElementById('un').onclick=()=>{if(busy||!hist.length)return;let n=vsAI()?2:1;while(n--&&hist.length)s=hist.pop();if(vsAI()&&s.turn==='b'&&hist.length)s=hist.pop();last=null;sel=-1;targets=[];anim=null;rebuild()};
@@ -1420,11 +1421,11 @@ const fmt=n=>n.toLocaleString('en-US');
 function toast(t,ms){tz.textContent=t;tz.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>tz.classList.remove('on'),ms||2600)}
 function hudUp(){hud.textContent='🪙 '+fmt(W.coins)+'  ⭐ '+fmt(W.points)}
 const lvCoins=L=>50+Math.round((L-1)*50/24);
-window.cwAward=(kind,L)=>{let c,p;if(kind==='comp'){c=100;p=50;W.wins++}else if(kind==='draw'){c=50;p=25}else{c=lvCoins(L);p=10*L;W.d[L]=1}W.coins+=c;W.points+=p;save();hudUp();toast('+'+c+' 🪙  +'+p+' ⭐');if(wl.style.display==='block')shop();return{c,p}};
+window.cwAward=(kind,L)=>{let c,p;if(kind==='comp'){c=100;p=50;W.wins++}else if(kind==='draw'){c=50;p=25}else{c=500;p=100;if(kind==='level')W.d[L]=1}W.coins+=c;W.points+=p;save();hudUp();toast('+'+c+' 🪙  +'+p+' ⭐');if(wl.style.display==='block')shop();return{c,p}};
 function setUnl(n){LV.unl=n;try{localStorage.setItem('cl_unl',n)}catch(e){}LV.fillL(n);window.__push&&window.__push()}
 const stars=L=>{const n=Math.max(1,Math.ceil(L/5));return'★'.repeat(n)+'☆'.repeat(5-n)};
 function shop(){wl.style.display='block';const inC=bd.classList.contains('cmpOn');
- let h='<h2>Rewards & Levels</h2><div class="tot"><span>🪙 <b>'+fmt(W.coins)+'</b> coins</span><span>⭐ <b>'+fmt(W.points)+'</b> points</span><span>🏆 <b>'+W.wins+'</b> competition wins</span></div><p style="margin:0 0 6px;font-size:.88rem;opacity:.85">Win a competition: +100 🪙 (a draw gives both players +50 🪙). Complete a level: +50 to +100 🪙. Unlock the next level by winning it, or buy it with coins.</p><div id="rows"></div><div style="text-align:center;margin-top:10px"><button id="wx">Close</button></div>';
+ let h='<h2>Rewards & Levels</h2><div class="tot"><span>🪙 <b>'+fmt(W.coins)+'</b> coins</span><span>⭐ <b>'+fmt(W.points)+'</b> points</span><span>🏆 <b>'+W.wins+'</b> competition wins</span></div><p style="margin:0 0 6px;font-size:.88rem;opacity:.85">Win a competition: +100 🪙 (a draw gives both players +50 🪙). Beat the computer (any level): +500 🪙 and +100 ⭐ for every win. Unlock the next level by winning it, or buy it with coins.</p><div id="rows"></div><div style="text-align:center;margin-top:10px"><button id="wx">Close</button></div>';
  wl.innerHTML=h;const rows=wl.querySelector('#rows');
  for(let L=1;L<=NL;L++){const r=document.createElement('div');r.className='r'+(L>LV.unl+1?' lk':'');
   const b=document.createElement('b');b.textContent='Level '+L;const sp=document.createElement('span');sp.textContent=NAMES[L-1];const em=document.createElement('em');em.textContent=stars(L);r.append(b,sp,em);
@@ -1734,25 +1735,46 @@ function parse(u){u=(u||'').trim();if(!u)return null;let m;
  }catch(e){}
  return null}
 function teardown(){try{if(yt&&yt.destroy)yt.destroy()}catch(e){}yt=null;try{if(sp&&sp.destroy)sp.destroy()}catch(e){}sp=null;sc=null;frm=null;frUrl='';if(au){au.pause();au.removeAttribute('src');au.load();au=null}if(fileUrl){URL.revokeObjectURL(fileUrl);fileUrl=null}$('mxw').innerHTML=''}
-async function start(src,save,force){teardown();cur=src;msg('Loading…');
+async function start(src,save,force){
+ /* the same player is reused for the next song of the same kind, so the browser keeps allowing sound */
+ const g=t=>t==='file'?'au':t;
+ const same=!!cur&&g(cur.t)===g(src.t)&&(g(src.t)==='yt'||g(src.t)==='sc'||g(src.t)==='sp'||g(src.t)==='au');
+ cur=src;msg('Loading…');
  if((force||wantOn())&&window.__bgmSet)window.__bgmSet(true);
+ const isAu=()=>cur&&(cur.t==='au'||cur.t==='file');
  try{
-  if(src.t==='yt'){await ytReady();if(cur!==src)return;const d=document.createElement('div');$('mxw').appendChild(d);
+  if(src.t==='yt'){
+   const YM='YouTube music is on. Some videos block playing inside other apps. If so, try another link.';
+   if(same&&yt&&yt.loadVideoById){const w=wantOn();if(src.v){if(w)yt.loadVideoById(src.v);else yt.cueVideoById(src.v)}else{const o={list:src.list,listType:'playlist'};if(w)yt.loadPlaylist(o);else yt.cuePlaylist(o)}yt.setVolume(vol);msg(YM);return}
+   teardown();await ytReady();if(cur!==src)return;const d=document.createElement('div');$('mxw').appendChild(d);
    const pv={autoplay:1,playsinline:1,rel:0};if(!src.v){pv.listType='playlist';pv.list=src.list}
    yt=new YT.Player(d,{width:'100%',height:'170',videoId:src.v||undefined,playerVars:pv,events:{
-    onReady:e=>{e.target.setVolume(vol);if(wantOn())e.target.playVideo();msg('YouTube music is on. Some videos block playing inside other apps — if so, try another link.')},
-    onStateChange:e=>{if(cur!==src)return;if(e.data===1)fails=0;if(e.data===0)ended()},
-    onError:()=>{if(cur!==src)return;msg('YouTube would not play this one here (embedding is blocked or the link is wrong).'+(q.length>1?' Skipping to the next song…':' Please try another link.'));skipErr()}}})}
-  else if(src.t==='sp'){const a=await spReady();if(cur!==src)return;const d=document.createElement('div');$('mxw').appendChild(d);
-   a.createController(d,{uri:'spotify:'+src.k+':'+src.id,width:'100%',height:152},c=>{if(cur!==src){try{c.destroy()}catch(e){}return}sp=c;c.addListener('ready',()=>{if(wantOn())c.play()});c.addListener('playback_update',e=>{const d=(e&&e.data)||{};clearTimeout(spT);if(d.isPaused&&d.duration>0&&d.position>=d.duration-800){spT=setTimeout(()=>{if(cur===src)ended()},1500)}else if(!d.isPaused)fails=0})});
-   msg('Spotify plays 30-second previews unless you are logged in to Spotify in this browser (Premium for full songs). If it does not start, press play on the Spotify box.')}
-  else if(src.t==='sc'){await scReady();if(cur!==src)return;const f=document.createElement('iframe');f.allow='autoplay';f.height='166';
+    onReady:e=>{if(!cur||cur.t!=='yt')return;e.target.setVolume(vol);if(wantOn())e.target.playVideo();msg(YM)},
+    onStateChange:e=>{if(!cur||cur.t!=='yt')return;if(e.data===1)fails=0;if(e.data===0)ended()},
+    onError:()=>{if(!cur||cur.t!=='yt')return;msg('YouTube would not play this one here (embedding is blocked or the link is wrong).'+(q.length>1?' Skipping to the next song…':' Please try another link.'));skipErr()}}})}
+  else if(src.t==='sp'){
+   const uri='spotify:'+src.k+':'+src.id,SM='Spotify plays 30-second previews unless you are logged in to Spotify in this browser (Premium for full songs). If it does not start, press play on the Spotify box.';
+   if(same&&sp&&sp.loadUri){sp.loadUri(uri);if(wantOn())setTimeout(()=>{try{sp.play()}catch(e){}},700);msg(SM);return}
+   teardown();const a=await spReady();if(cur!==src)return;const d=document.createElement('div');$('mxw').appendChild(d);
+   a.createController(d,{uri:uri,width:'100%',height:152},c=>{if(cur!==src){try{c.destroy()}catch(e){}return}sp=c;c.addListener('ready',()=>{if(wantOn())c.play()});
+    c.addListener('playback_update',e=>{if(!cur||cur.t!=='sp')return;const d=(e&&e.data)||{};clearTimeout(spT);if(d.isPaused&&d.duration>0&&d.position>=d.duration-800){spT=setTimeout(()=>{if(cur&&cur.t==='sp')ended()},1500)}else if(!d.isPaused)fails=0})});
+   msg(SM)}
+  else if(src.t==='sc'){
+   const CM='SoundCloud music is on. If it does not start, press play on the SoundCloud box.';
+   if(same&&sc&&sc.load){sc.load(src.url,{auto_play:wantOn(),hide_related:true,show_comments:false,visual:false,callback:()=>{try{sc.setVolume(vol)}catch(e){}}});msg(CM);return}
+   teardown();await scReady();if(cur!==src)return;const f=document.createElement('iframe');f.allow='autoplay';f.height='166';
    f.src='https://w.soundcloud.com/player/?url='+encodeURIComponent(src.url)+'&auto_play='+(wantOn()?'true':'false')+'&hide_related=true&show_comments=false&visual=false';$('mxw').appendChild(f);
-   sc=SC.Widget(f);sc.bind(SC.Widget.Events.READY,()=>{sc.setVolume(vol)});sc.bind(SC.Widget.Events.PLAY,()=>{fails=0});sc.bind(SC.Widget.Events.FINISH,()=>{if(cur!==src)return;sc.getSounds(l=>sc.getCurrentSoundIndex(i=>{if(i>=l.length-1)ended()}))});
-   msg('SoundCloud music is on. If it does not start, press play on the SoundCloud box.')}
-  else if(src.t==='fr'){const f=document.createElement('iframe');f.allow='autoplay; encrypted-media; clipboard-write; fullscreen';f.height=String(src.h||175);if(wantOn())f.src=src.url;frm=f;frUrl=src.url;$('mxw').appendChild(f);
+   sc=SC.Widget(f);sc.bind(SC.Widget.Events.READY,()=>{sc.setVolume(vol)});sc.bind(SC.Widget.Events.PLAY,()=>{fails=0});
+   sc.bind(SC.Widget.Events.FINISH,()=>{if(!cur||cur.t!=='sc')return;sc.getSounds(l=>sc.getCurrentSoundIndex(i=>{if(i>=l.length-1)ended()}))});
+   msg(CM)}
+  else if(src.t==='fr'){teardown();const f=document.createElement('iframe');f.allow='autoplay; encrypted-media; clipboard-write; fullscreen';f.height=String(src.h||175);if(wantOn())f.src=src.url;frm=f;frUrl=src.url;$('mxw').appendChild(f);
    msg('Playing in the music service player. Many services play only a 30-second preview unless you are logged in. Press play in the box if it does not start.')}
-  else{au=new Audio();au.loop=q.length<=1;au.preload='auto';au.volume=vol/100;au.onended=()=>{if(cur===src)ended()};au.onplaying=()=>{fails=0};au.onerror=()=>{if(cur!==src)return;skipErr();msg(src.guess?"This link is not a playable song file, and I don't know how to play this website. Try the same song on YouTube, SoundCloud or Spotify, or save it and use My file.":"Couldn't play this audio. Use a direct .mp3 link, or pick a file from your device.")};
+  else{
+   if(same&&au){if(fileUrl){URL.revokeObjectURL(fileUrl);fileUrl=null}}
+   else{teardown();au=new Audio();au.preload='auto';
+    au.onended=()=>{if(isAu())ended()};au.onplaying=()=>{fails=0};
+    au.onerror=()=>{if(!isAu())return;skipErr();msg(cur.guess?"This link is not a playable song file, and I don't know how to play this website. Try the same song on YouTube, SoundCloud or Spotify, or save it and use My file.":"Couldn't play this audio. Use a direct .mp3 link, or pick a file from your device.")}}
+   au.loop=q.length<=1;au.volume=vol/100;
    au.src=src.t==='file'?(fileUrl=URL.createObjectURL(src.f)):src.url;
    if(wantOn())au.play().then(()=>msg('Playing: '+(src.name||'your audio'))).catch(()=>msg('Press ▶ Play now to start the music.'));else msg('')}
  }catch(e){msg('Could not load the music player. Check your internet connection and try again.')}}
