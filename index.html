@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="3D Chess">
 <meta name="theme-color" content="#0a0e15">
+<script>try{var _d=localStorage.getItem("cl_dm");if(_d==="1"||_d==="0")document.documentElement.setAttribute("data-theme",_d==="1"?"dark":"light")}catch(e){}</script>
 <title>3D Chess</title>
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
@@ -1829,6 +1830,28 @@ window.__mxSync();
 <style>body.menu .ib,body.menu #glp{display:none!important}body.menu #mxp{transform:translateX(130vw)!important;pointer-events:none!important}</style>
 <script>(function(){const b=document.body;
 new MutationObserver(()=>{if(!b.classList.contains('menu'))return;const g=document.getElementById('glp'),m=document.getElementById('mxp');if(g)g.classList.remove('on');if(m)m.classList.add('cl')}).observe(b,{attributes:true,attributeFilter:['class']});
+})();
+</script>
+<style>:root[data-theme="dark"]{background:radial-gradient(ellipse at 50% 30%,#141b29,#04060a) fixed #04060a}body.dm #bgc{filter:brightness(.72) saturate(.9)}body.dm::after{content:"";position:fixed;inset:0;background:rgba(4,8,22,.22);z-index:-1;pointer-events:none}body.dm{background:transparent!important}body.dm #b2d{box-shadow:0 0 0 1px #2a3550}#dmb{cursor:pointer}</style>
+<script>(function(){
+const bar=document.getElementById('bar2');if(!bar)return;
+const root=document.documentElement,body=document.body,mq=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;
+let on;try{const v=localStorage.getItem('cl_dm');on=v==='1'?true:v==='0'?false:!!(mq&&mq.matches)}catch(e){on=!!(mq&&mq.matches)}
+const btn=document.createElement('button');btn.id='dmb';btn.type='button';bar.appendChild(btn);
+function apply(){root.setAttribute('data-theme',on?'dark':'light');body.classList.toggle('dm',on);
+ btn.textContent=on?'🌙 Dark mode: ON':'☀️ Dark mode: OFF';btn.setAttribute('aria-pressed',on?'true':'false');
+ const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',on?'#0a0e15':'#eef1f5')}
+btn.onclick=()=>{on=!on;try{localStorage.setItem('cl_dm',on?'1':'0')}catch(e){}apply()};
+apply();
+})();
+</script>
+<style>body.cm:not(.ff) #bDm{right:346px}@media (max-width:480px){body.cm:not(.ff) #bDm{right:10px;top:calc(env(safe-area-inset-top,0px) + 66px)}#glp,#mxp{top:calc(env(safe-area-inset-top,0px) + 122px)!important}}#bDm.dk{border-color:#8fa8ff;box-shadow:0 0 10px rgba(110,140,255,.55)}</style>
+<script>(function(){
+const src=document.getElementById('dmb');if(!src)return;
+const b=document.createElement('button');b.className='ib';b.id='bDm';b.type='button';
+b.onclick=()=>src.click();document.body.appendChild(b);
+function sync(){const on=document.body.classList.contains('dm');b.textContent=on?'🌙':'☀️';b.classList.toggle('dk',on);b.title='Dark mode: '+(on?'ON':'OFF');b.setAttribute('aria-label',b.title);b.setAttribute('aria-pressed',on?'true':'false')}
+new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class']});sync();
 })();
 </script>
 </body>
