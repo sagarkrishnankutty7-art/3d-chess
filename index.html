@@ -1229,11 +1229,17 @@ function getSess(){try{const v=JSON.parse(localStorage.getItem(SK)||'null');if(v
 function saveSess(){if(!cmp)return;try{localStorage.setItem(SK,JSON.stringify({code:cmp.code,role:cmp.role,t:Date.now()}))}catch(e){}}
 function clearSess(){try{localStorage.removeItem(SK)}catch(e){}}
 function pubMv(){if(!cmp)return;cmp.room.presence({mv:cmp.mv,ck:cmp.clk&&cmp.limit?Math.round(cmp.clk.w)+','+Math.round(cmp.clk.b):''});saveSess()}
-const awb=document.createElement('div');awb.id='cmw';awb.innerHTML='<span id="cmwt"></span><button type="button" id="cmwc">Claim win</button>';document.body.appendChild(awb);
-const awst=document.createElement('style');awst.textContent='#cmw{display:none;position:fixed;top:calc(env(safe-area-inset-top,0px) + 66px);left:50%;transform:translateX(-50%);z-index:80;width:min(92vw,380px);box-sizing:border-box;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;background:rgba(10,16,28,.96);color:#fff;border:2px solid #f5c542;border-radius:14px;padding:10px 14px;font:600 .92rem system-ui,sans-serif;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.6)}#cmw button{display:none;padding:9px 14px;border-radius:10px;border:0;background:#2e9e5b;color:#fff;font-weight:700;cursor:pointer}';document.head.appendChild(awst);
+const awb=document.createElement('div');awb.id='cmw';awb.innerHTML='<span id="cmwt"></span><button type="button" id="cmwc">Close game</button>';document.body.appendChild(awb);
+const aq=document.createElement('div');aq.id='cmq';aq.setAttribute('role','alertdialog');aq.innerHTML='<div class="bx"><h3>Your friend left the game</h3><p>They may have left by mistake. Wait for them to rejoin with the code <b id="cmqc"></b>, or close the game.</p><div class="rw"><button type="button" class="wt">Wait</button><button type="button" class="cl">Close game</button></div></div>';document.body.appendChild(aq);
+const awst=document.createElement('style');awst.textContent='#cmw{display:none;position:fixed;top:calc(env(safe-area-inset-top,0px) + 66px);left:50%;transform:translateX(-50%);z-index:80;width:min(92vw,380px);box-sizing:border-box;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;background:rgba(10,16,28,.96);color:#fff;border:2px solid #f5c542;border-radius:14px;padding:10px 14px;font:600 .92rem system-ui,sans-serif;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.6)}#cmw button{padding:9px 14px;border-radius:10px;border:0;background:#b3261e;color:#fff;font-weight:700;cursor:pointer}@media (max-width:480px){#cmw{top:calc(env(safe-area-inset-top,0px) + 122px)}}#cmq{display:none;position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,.65);align-items:center;justify-content:center;padding:20px;font-family:system-ui,sans-serif}#cmq.on{display:flex}#cmq .bx{max-width:340px;width:100%;background:#12192a;border:1px solid #4a5a78;border-radius:16px;padding:22px 20px;color:#f2f5fb;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.6)}#cmq h3{margin:0 0 8px;font-size:1.2rem}#cmq p{margin:0 0 16px;font-size:.95rem;opacity:.9;line-height:1.45}#cmq b{letter-spacing:.12em;font-size:1.05rem;color:#f5c542}#cmq .rw{display:flex;gap:10px}#cmq button{flex:1;min-height:50px;border-radius:12px;font-size:1rem;font-weight:700;cursor:pointer;border:1px solid #4a5a78;color:#fff}#cmq .wt{background:#1f7a3f;border-color:#3ddc84}#cmq .cl{background:#7a1f1f;border-color:#d44}';document.head.appendChild(awst);
 let awT=0;
-function awayUi(on){clearInterval(awT);awb.style.display=on?'flex':'none';if(!on)return;const t=()=>{if(!cmp||!cmp.away||endShown){awayUi(false);return}const n=Math.floor((Date.now()-cmp.away)/1000);document.getElementById('cmwt').textContent='Your friend left the game. Waiting for them to rejoin with the same code… '+Math.floor(n/60)+':'+String(n%60).padStart(2,'0');document.getElementById('cmwc').style.display=n>=60?'inline-block':'none'};t();awT=setInterval(t,1000)}
-document.getElementById('cmwc').onclick=()=>{if(!cmp||!cmp.away)return;cmp.away=0;awayUi(false);if(!cmp.awd&&cmp.mv.length>=4){cmp.awd=1;cwAward('comp')}over('Your friend did not come back. You win.',false)};
+function awayUi(on){clearInterval(awT);awb.style.display=on?'flex':'none';if(!on){aq.classList.remove('on');if(cmp)cmp.aq=0;return}
+ const t=()=>{if(!cmp||!cmp.away||endShown){awayUi(false);return}const n=Math.floor((Date.now()-cmp.away)/1000);document.getElementById('cmwt').textContent='Waiting for your friend to rejoin… '+Math.floor(n/60)+':'+String(n%60).padStart(2,'0')+'  ·  Code: '+cmp.code};
+ t();awT=setInterval(t,1000);
+ if(cmp&&!cmp.aq){cmp.aq=1;document.getElementById('cmqc').textContent=cmp.code;aq.classList.add('on')}}
+aq.querySelector('.wt').onclick=()=>aq.classList.remove('on');
+aq.querySelector('.cl').onclick=()=>{aq.classList.remove('on');quit()};
+document.getElementById('cmwc').onclick=()=>quit();
 async function resume(room,code,role,P){const p=P.presence,col=p.gc==='w'?'b':p.gc==='b'?'w':(role==='host'?'w':'b'),lm=+p.lm|0;
  cmp={room,code,role,col,active:true,mv:'',ready:true,prev:mode.value,round:p.rd|0,tm:lm,limit:lm*60000,away:0,awd:0,dawd:0};
  cmp.clk={w:cmp.limit,b:cmp.limit};const k=String(p.ck||'').split(',');if(cmp.limit&&k.length===2){const w=+k[0],b=+k[1];if(w>=0&&b>=0){cmp.clk.w=Math.min(cmp.limit,w);cmp.clk.b=Math.min(cmp.limit,b)}}cmp.tk=performance.now();
@@ -1365,7 +1371,7 @@ const vcm=vcb.querySelector('#vcm'),vcc=vcb.querySelector('#vcc'),fName=()=>{con
 const cvVal=c=>(c.mic!==false?'1':'0')+(c.cam!==false?'1':'0'),stopS=x=>{if(x)x.getTracks().forEach(t=>t.stop())};
 function sgSend(type,data){if(!cmp)return;(cmp.sgq=cmp.sgq||[]).push([type,data]);sgPump()}
 function sgPump(){if(!cmp||cmp.sgf||!cmp.sgq||!cmp.sgq.length)return;const m=cmp.sgq.shift(),id=Math.random().toString(36).slice(2,8),b=btoa(m[1]||'');if(b.length>24000){flashT('The call could not be set up on this connection.');sgPump();return}
- cmp.sgf={id};cmp.room.presence({sg:id+'|'+m[0]+'|'+b});cmp.sgf.to=setTimeout(()=>{if(cmp&&cmp.sgf&&cmp.sgf.id===id){cmp.sgf=null;cmp.room.presence({sg:''});sgPump()}},8000)}
+ cmp.sgf={id};cmp.room.presence({sg:id+'|'+m[0]+'|'+b});cmp.sgf.to=setTimeout(()=>{if(cmp&&cmp.sgf&&cmp.sgf.id===id){cmp.sgf=null;cmp.room.presence({sg:''});if((m[0]==='offer'||m[0]==='offera')&&call&&call.st==='calling')callEnd(false,"Your friend did not receive the call. Please check their connection and try again.");sgPump()}},8000)}
 function sgIn(o){const p=o&&o.presence;if(!cmp||!p)return;
  if(cmp.sgf&&p.sa===cmp.sgf.id){clearTimeout(cmp.sgf.to);cmp.sgf=null;if(cmp.sgq&&cmp.sgq.length)sgPump();else cmp.room.presence({sg:''})}
  const sv=p.sg;if(!sv)return;const a=sv.split('|');if(a.length<3||a[0]===cmp.sgSeen)return;cmp.sgSeen=a[0];cmp.room.presence({sa:a[0]});let d='';try{d=atob(a[2])}catch(e){return}callMsg(a[1],d)}
@@ -1384,7 +1390,7 @@ async function iceRestart(c,pc){if(call!==c||c.pc!==pc||pcOk(pc)||!c.init||(c.rn
  try{if(pc.restartIce)pc.restartIce();await pc.setLocalDescription(await pc.createOffer({iceRestart:true}));await gather(pc);if(call===c&&c.pc===pc&&!pcOk(pc))sgSend('roffer',pc.localDescription.sdp)}catch(e){}
  if(call===c&&c.pc===pc&&!pcOk(pc)){clearTimeout(c.rt);c.rt=setTimeout(()=>iceRestart(c,pc),7000)}}
 function newPc(c){const pc=new RTCPeerConnection(ICE);
- pc.ontrack=e=>{c.rs.addTrack(e.track);c.rv.srcObject=c.rs;c.rv.play().catch(()=>{});mount()};
+ pc.ontrack=e=>{c.rs.addTrack(e.track);c.rv.srcObject=c.rs;c.rv.play().catch(()=>{flashT('Tap the screen to hear your friend');const f=()=>{c.rv.play().catch(()=>{});removeEventListener('pointerdown',f)};addEventListener('pointerdown',f)});mount()};
  const good=()=>{if(call!==c||c.pc!==pc)return;clearTimeout(c.to);clearTimeout(c.dc);clearTimeout(c.rt);c.dc=0;c.rn=0;if(c.st!=='live'){c.st='live';ui()}};
  const bad=failed=>{if(call!==c||c.pc!==pc||c.st!=='live'&&c.st!=='connecting'&&c.st!=='calling'||c.dc)return;
   c.dc=setTimeout(()=>{c.dc=0;if(call===c&&c.pc===pc&&!pcOk(pc))callEnd(true,'The call was lost.')},35000);
@@ -1403,7 +1409,7 @@ async function callStart(au){au=au===true;if(call&&call.st==='ringing'&&call.off
  setLocal(c,local);if(!local)flashT(au?'No microphone available. You will still hear your friend.':'No camera or microphone available. You will still see and hear your friend.');
  const pc=c.pc=newPc(c);addLocal(c,pc);ensureRecv(pc,au);
  try{await pc.setLocalDescription(await pc.createOffer());await gather(pc)}catch(e){callEnd(false,'Could not start the call.');return}
- if(call!==c)return;sgSend(au?'offera':'offer',pc.localDescription.sdp);cmp.room.presence({cv:cvVal(c)});
+ if(call!==c)return;sgSend('offer',pc.localDescription.sdp);cmp.room.presence({cv:cvVal(c)});
  c.to=setTimeout(()=>{if(call===c&&c.st==='calling')callEnd(true,'No answer')},45000);ui()}
 async function callJoin(reuse){const c=call;if(!c||!c.offer)return;
  if(!reuse)prime();c.st='connecting';ui();
@@ -1412,7 +1418,7 @@ async function callJoin(reuse){const c=call;if(!c||!c.offer)return;
  try{await pc.setRemoteDescription({type:'offer',sdp:c.offer});addLocal(c,pc);await pc.setLocalDescription(await pc.createAnswer());await gather(pc)}catch(e){callEnd(true,'Could not join the call.');return}
  if(call!==c)return;sgSend('answer',pc.localDescription.sdp);cmp.room.presence({cv:cvVal(c)});
  c.to=setTimeout(()=>{if(call===c&&c.st!=='live')callEnd(true,'The call connection failed.')},30000);ui()}
-async function callMsg(type,data){let au=false;if(type==='offera'){type='offer';au=true}
+async function callMsg(type,data){let au=false;if(type==='offera'){type='offer';au=true}else if(type==='offer'&&!/^m=video /m.test(String(data||'')))au=true;
  if(type==='offer'){
   if(call){if(call.st==='calling'&&cmp.role==='guest'){clearTimeout(call.to);try{call.pc.close()}catch(e){}call.pc=null;call.rs=new MediaStream();call.rv.srcObject=call.rs;call.offer=data;call.init=false;call.audio=au;callJoin(true)}return}
   call={st:'ringing',offer:data,mic:true,cam:true,audio:au};call.to=setTimeout(()=>{if(call&&call.st==='ringing'){call=null;ui();flashT('Missed call')}},40000);ui();ring()}
